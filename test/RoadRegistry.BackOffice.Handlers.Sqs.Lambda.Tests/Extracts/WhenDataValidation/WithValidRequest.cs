@@ -54,15 +54,16 @@ public class WithValidRequest : WhenDataValidationTestBase
             x.RequestDataValidationAsync(It.IsAny<UploadId>(), It.IsAny<Stream>(), It.IsAny<DataValidationDeliveryMetadata>(), It.IsAny<CancellationToken>()));
     }
 
-    [Fact]
-    public async Task WhenFeatureEnabled_ThenDeliveryMetadataIsSent()
+    [Theory]
+    [InlineData("44021", "44021")]
+    [InlineData("44021001", "44021")] // dummy zones in the test environments carry a longer code
+    public async Task WhenFeatureEnabled_ThenDeliveryMetadataIsSent(string nisCode, string expectedNisCode)
     {
         // Arrange
         var migrateRoadNetworkSqsRequest = ObjectProvider.Create<MigrateRoadNetworkSqsRequest>();
         var ticketId = ObjectProvider.Create<TicketId>();
         var organizationCode = new OrganizationId("OVO002949");
         var kboNumber = new OrganizationKboNumber("0316380841");
-        var nisCode = "44021";
 
         DataValidationDeliveryMetadata? sentMetadata = null;
         DataValidationApiClientMock
@@ -101,7 +102,7 @@ public class WithValidRequest : WhenDataValidationTestBase
         sentMetadata.Should().NotBeNull();
         sentMetadata!.SurveyorOrganisationKbo.Should().Be(kboNumber.ToString());
         sentMetadata.CorrelationId.Should().Be(migrateRoadNetworkSqsRequest.DownloadId.ToString());
-        sentMetadata.NisCode.Should().Be(nisCode);
+        sentMetadata.NisCode.Should().Be(expectedNisCode);
     }
 
     [Fact]
