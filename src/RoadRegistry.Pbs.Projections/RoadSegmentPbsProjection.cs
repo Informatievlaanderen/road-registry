@@ -291,8 +291,11 @@ public class RoadSegmentPbsProjection : RunnerDbContextRoadNetworkChangesProject
         When<IEvent<RoadSegmentWasRemovedBecauseOfMigration>>((context, e, ct) => Remove(context, e.Data.RoadSegmentId.ToInt32(), ct));
         // Nothing to do: the record was removed, and the RoadSegmentWasMigrated that follows the correction adds it again.
         When<IEvent<RoadSegmentRemovalWasCorrectedBecauseOfMigration>>((_, _, _) => Task.CompletedTask);
-        When<IEvent<RoadSegmentWasRetiredBecauseOfMerger>>((context, e, ct) => Remove(context, e.Data.RoadSegmentId.ToInt32(), ct));
-        When<IEvent<RoadSegmentWasRetiredBecauseOfSplit>>((context, e, ct) => Remove(context, e.Data.RoadSegmentId.ToInt32(), ct));
+        // A road segment retired by a merger or a split is historized, not removed: the aggregate keeps it - status
+        // gehistoreerd, no road nodes - so this projection keeps it as well, the same as a road segment historized
+        // from realized.
+        When<IEvent<RoadSegmentWasRetiredBecauseOfMerger>>((context, e, ct) => Retire(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, ct));
+        When<IEvent<RoadSegmentWasRetiredBecauseOfSplit>>((context, e, ct) => Retire(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, ct));
 
         When<IEvent<RoadSegmentWasAddedToEuropeanRoad>>(async (context, e, ct) =>
         {
@@ -508,6 +511,14 @@ public class RoadSegmentPbsProjection : RunnerDbContextRoadNetworkChangesProject
     {
         return WritePartial(context, m.RoadSegmentId.ToInt32(), null, RoadSegmentStatusChange.ForEvent(m).To, null,
             new RoadSegmentNodeIds(), null, null, null, null, null, null, null, null, null, m.Provenance, ct);
+    }
+
+    // Retired by a merger or a split: the road segment becomes gehistoreerd and comes loose from its road nodes.
+    // Geometry and attributes stay as they were, exactly as for a road segment historized from realized.
+    private Task Retire(PbsContext context, int segId, ProvenanceData provenance, CancellationToken ct)
+    {
+        return WritePartial(context, segId, null, RoadSegmentStatusV2.Gehistoreerd, null,
+            new RoadSegmentNodeIds(), null, null, null, null, null, null, null, null, null, provenance, ct);
     }
 
     // Outside the network before and after, so nothing but the status moves - the road nodes are left alone.
