@@ -1,3 +1,10 @@
+## [5.38.5](https://github.com/informatievlaanderen/road-registry/compare/v5.38.4...v5.38.5) (2026-12-01)
+
+
+### Bug Fixes
+
+* **projector:** keep road segments retired by a merger or a split in the WMS/WFS V2 and PBS projections GAWR-7888 ([5be0439](https://github.com/informatievlaanderen/road-registry/commit/5be043962106fcf528591f636c0ffddd8a134d4d))
+
 ## [5.38.4](https://github.com/informatievlaanderen/road-registry/compare/v5.38.3...v5.38.4) (2026-11-26)
 
 
