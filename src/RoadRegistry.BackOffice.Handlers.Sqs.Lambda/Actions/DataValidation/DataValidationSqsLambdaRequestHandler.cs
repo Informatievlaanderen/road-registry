@@ -204,7 +204,16 @@ public sealed class DataValidationSqsLambdaRequestHandler : SqsLambdaHandler<Dat
         return new DataValidationDeliveryMetadata(
             await FindOrganizationKboNumber(inwinningszone.Operator, cancellationToken),
             downloadId.ToString(),
-            inwinningszone.NisCode);
+            NisCodeForDataValidation(inwinningszone.NisCode));
+    }
+
+    /// <summary>
+    /// Dummy zones in the test environments carry a code longer than a NIS code; the real NIS code is its first five
+    /// digits, so that is all Datavalidatie gets.
+    /// </summary>
+    private static string? NisCodeForDataValidation(string? nisCode)
+    {
+        return nisCode is { Length: > 5 } ? nisCode[..5] : nisCode;
     }
 
     /// <summary>
