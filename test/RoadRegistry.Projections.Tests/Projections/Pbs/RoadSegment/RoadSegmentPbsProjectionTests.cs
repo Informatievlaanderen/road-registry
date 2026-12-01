@@ -381,6 +381,57 @@ public class RoadSegmentPbsProjectionTests
         Assert.Empty(await scenario.Query<NationalRoadRecord>(q => q.Where(x => x.WS_OIDN == 1)));
     }
 
+    // A road segment retired by a merger or a split is historized, not removed: the aggregate keeps it with status
+    // gehistoreerd and without road nodes. Deleting the row here dropped road segments that are still part of the
+    // registry - 1224598 on staging was gone from the PBS tables while the API still served it.
+    [Fact]
+    public async Task WhenRoadSegmentWasRetiredBecauseOfMerger_ThenSegmentIsHistorizedAndKept()
+    {
+        var scenario = Scenario();
+
+        await scenario.GivenAsync(_testData.Segment1Added with { Status = RoadSegmentStatusV2.Gerealiseerd });
+        await scenario.GivenAsync(new RoadSegmentWasRetiredBecauseOfMerger
+        {
+            RoadSegmentId = new RoadSegmentId(1),
+            MergedRoadSegmentId = new RoadSegmentId(2),
+            Provenance = Provenance
+        });
+
+        await AssertHistorizedAndKept(scenario);
+    }
+
+    [Fact]
+    public async Task WhenRoadSegmentWasRetiredBecauseOfSplit_ThenSegmentIsHistorizedAndKept()
+    {
+        var scenario = Scenario();
+
+        await scenario.GivenAsync(_testData.Segment1Added with { Status = RoadSegmentStatusV2.Gerealiseerd });
+        await scenario.GivenAsync(new RoadSegmentWasRetiredBecauseOfSplit
+        {
+            RoadSegmentId = new RoadSegmentId(1),
+            Provenance = Provenance
+        });
+
+        await AssertHistorizedAndKept(scenario);
+    }
+
+    private static async Task AssertHistorizedAndKept(PbsProjectionScenario scenario)
+    {
+        var segment = await scenario.Find<RoadSegmentRecord>(1);
+        Assert.NotNull(segment);
+        Assert.Equal(RoadSegmentStatusV2.Gehistoreerd.Translation.Identifier, segment.STATUS);
+        Assert.Equal(RoadSegmentStatusV2.Gehistoreerd.Translation.Name, segment.LBLSTATUS);
+        // Unhooked from the network, but the geometry and the attributes are what they were.
+        Assert.Null(segment.B_WK_OIDN);
+        Assert.Null(segment.E_WK_OIDN);
+        Assert.NotNull(segment.GEOMETRIE);
+
+        var derived = await scenario.Query<DerivedRoadSegmentRecord>(q => q.Where(x => x.WS_OIDN == 1));
+        Assert.NotEmpty(derived);
+        Assert.All(derived, x => Assert.Equal(RoadSegmentStatusV2.Gehistoreerd.Translation.Identifier, x.STATUS));
+        Assert.NotEmpty(await scenario.Query<RoadSegmentMorphologyAttributeRecord>(q => q.Where(x => x.WS_OIDN == 1)));
+    }
+
     // OutlinedRoadSegmentRemoved says nothing about this road segment. In the old system it moved the segment to
     // another SqlStreamStore stream once its geometry stopped being outlined: the outlined variant went, the measured
     // road segment stayed. Removing the row on it deleted road segments that are still there.
