@@ -1,3 +1,12 @@
+## [5.39.7](https://github.com/informatievlaanderen/road-registry/compare/v5.39.6...v5.39.7) (2026-12-01)
+
+
+### Bug Fixes
+
+* **datavalidation:** include response body in error when the API returns a non-success status ([de2f8e1](https://github.com/informatievlaanderen/road-registry/commit/de2f8e1f2fd4db7529c9854a8c74741ef20145fe))
+* **datavalidation:** send only the first five digits of the nis code GAWR-7784 ([ac995b4](https://github.com/informatievlaanderen/road-registry/commit/ac995b445a6a3f4dc266ae58b195937102746f02))
+* **projector:** keep road segments retired by a merger or a split in the WMS/WFS V2 and PBS projections ([8fe4b7d](https://github.com/informatievlaanderen/road-registry/commit/8fe4b7dca04d0f400b29ec82739892054c5ab17b))
+
 ## [5.39.6](https://github.com/informatievlaanderen/road-registry/compare/v5.39.5...v5.39.6) (2026-11-26)
 
 
