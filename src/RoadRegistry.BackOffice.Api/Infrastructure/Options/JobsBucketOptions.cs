@@ -13,6 +13,6 @@ namespace RoadRegistry.BackOffice.Api.Infrastructure.Options
 
         // The largest file S3 accepts on an upload url. The portal stops at 28 MB; this leaves room for a client of
         // the API that sends more.
-        public long MaxUploadSizeInBytes { get; set; } = 512L * 1024 * 1024;
+        public long MaxUploadSizeInBytes { get; set; } = 100L * 1024 * 1024;
     }
 }
