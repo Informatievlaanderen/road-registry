@@ -79,6 +79,7 @@ public class GetDownloadFilePreSignedUrlRequestHandler : EndpointRetryableReques
         await Dispatch(command, cancellationToken);
 
         var bucketName = _s3BlobClientOptions.GetBucketName(WellKnownBuckets.ExtractDownloadsBucket);
+        var fileName = $"{downloadId.ToGuid():N}.zip";
 
         var preSignedUrl = await _amazonS3.GetPreSignedURLAsync(
             new GetPreSignedUrlRequest
@@ -89,13 +90,14 @@ public class GetDownloadFilePreSignedUrlRequestHandler : EndpointRetryableReques
                     .GetCurrentInstant()
                     .Plus(Duration.FromSeconds(_s3Options.ExpiresInSeconds))
                     .ToDateTimeUtc(),
-                // Makes the browser save the file rather than show it.
+                // Makes the browser save the file rather than show it, under this name: the url itself ends in the name
+                // of the blob.
                 ResponseHeaderOverrides = new ResponseHeaderOverrides
                 {
-                    ContentDisposition = $"attachment; filename=\"{downloadId.ToGuid():N}.zip\""
+                    ContentDisposition = $"attachment; filename=\"{fileName}\""
                 }
             });
 
-        return new GetDownloadFilePreSignedUrlResponse(preSignedUrl);
+        return new GetDownloadFilePreSignedUrlResponse(preSignedUrl, fileName);
     }
 }

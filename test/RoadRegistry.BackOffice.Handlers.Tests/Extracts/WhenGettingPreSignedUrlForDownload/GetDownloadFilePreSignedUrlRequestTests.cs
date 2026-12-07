@@ -79,6 +79,9 @@ public class GetDownloadFilePreSignedUrlRequestTests: RoadNetworkTestBase
 
         // Assert
         response.PreSignedUrl.Should().Be(preSignedUrl);
+        response.FileName.Should().Be($"{downloadId.ToGuid():N}.zip");
+        amazonS3Mock.Verify(x => x.GetPreSignedURLAsync(It.Is<GetPreSignedUrlRequest>(urlRequest =>
+            urlRequest.ResponseHeaderOverrides.ContentDisposition == $"attachment; filename=\"{downloadId.ToGuid():N}.zip\"")));
         commandHandlerDispatcher.Invocations.Should().HaveCount(1);
         commandHandlerDispatcher.Invocations.Single().Body.Should().BeOfType<DownloadRoadNetworkExtract>();
     }
