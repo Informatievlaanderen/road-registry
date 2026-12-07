@@ -69,6 +69,40 @@ public class EditableRoadSegmentsTests
     }
 
     [Fact]
+    public void WhenOutlinedRoadSegmentIsPartOfInwinning_ThenOtherOutlinedRoadSegmentsAreStillEditable()
+    {
+        // outlined road segments have no road nodes, their start and end node id are both 0
+        var outlinedInInwinning = new RoadSegmentTopology(20, 0, 0);
+        var outlinedInContour = new RoadSegmentTopology(21, 0, 0);
+
+        var editable = EditableRoadSegments.Determine(
+            Segments(6, 7).Append(outlinedInContour),
+            [outlinedInInwinning]);
+
+        editable.Should().BeEquivalentTo([6, 7, 21]);
+    }
+
+    [Fact]
+    public void WhenOutlinedRoadSegmentInContourIsPartOfInwinning_ThenOnlyThatOutlinedRoadSegmentIsNotEditable()
+    {
+        var outlinedInInwinning = new RoadSegmentTopology(20, 0, 0);
+        var outlinedNotInInwinning = new RoadSegmentTopology(21, 0, 0);
+
+        var editable = EditableRoadSegments.Determine(
+            Segments(6, 7).Append(outlinedInInwinning).Append(outlinedNotInInwinning),
+            [outlinedInInwinning]);
+
+        editable.Should().BeEquivalentTo([6, 7, 21]);
+    }
+
+    [Fact]
+    public void RoadNodeIdsOf_WhenOutlinedRoadSegment_ThenNone()
+    {
+        EditableRoadSegments.RoadNodeIdsOf(new RoadSegmentTopology(20, 0, 0)).Should().BeEmpty();
+        EditableRoadSegments.RoadNodeIdsOf(RoadSegments[3]).Should().BeEquivalentTo([C, K]);
+    }
+
+    [Fact]
     public void AllOrNothing_WhenContourOverlapsWithInwinning_ThenNoneAreEditable()
     {
         var editable = EditableRoadSegments.DetermineAllOrNothing(

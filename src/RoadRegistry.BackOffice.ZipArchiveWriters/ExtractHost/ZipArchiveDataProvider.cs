@@ -98,7 +98,7 @@
             }
 
             var roadNodeIds = segmentsInContour
-                .SelectMany(x => new[] { x.StartNodeId, x.EndNodeId })
+                .SelectMany(EditableRoadSegments.RoadNodeIdsOf)
                 .Distinct()
                 .ToList();
             var adjacentSegments = await GetRoadSegmentTopologiesConnectedTo(roadNodeIds, cancellationToken);
