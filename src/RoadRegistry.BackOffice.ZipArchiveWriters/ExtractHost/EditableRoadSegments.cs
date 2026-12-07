@@ -12,6 +12,9 @@ public static class EditableRoadSegments
     //
     // The inwinning road segments may lie outside the contour, as long as they share a road node with a road segment
     // inside it.
+    //
+    // An outlined road segment has no road nodes: its start and end node id are both 0. That 0 is not a road node two
+    // outlined road segments share, so it never locks anything.
     public static IReadOnlySet<int> Determine(
         IEnumerable<RoadSegmentTopology> segmentsInContour,
         IEnumerable<RoadSegmentTopology> inwinningRoadSegments)
@@ -21,7 +24,7 @@ public static class EditableRoadSegments
             .Select(x => x.Id)
             .ToHashSet();
         var lockedRoadNodeIds = inwinningRoadSegmentList
-            .SelectMany(x => new[] { x.StartNodeId, x.EndNodeId })
+            .SelectMany(RoadNodeIdsOf)
             .ToHashSet();
 
         return segmentsInContour
@@ -30,6 +33,20 @@ public static class EditableRoadSegments
                         && !lockedRoadNodeIds.Contains(x.EndNodeId))
             .Select(x => x.Id)
             .ToHashSet();
+    }
+
+    // The road nodes a road segment is connected to: none for an outlined road segment.
+    public static IEnumerable<int> RoadNodeIdsOf(RoadSegmentTopology roadSegment)
+    {
+        if (roadSegment.StartNodeId != RoadNodeId.Zero)
+        {
+            yield return roadSegment.StartNodeId;
+        }
+
+        if (roadSegment.EndNodeId != RoadNodeId.Zero)
+        {
+            yield return roadSegment.EndNodeId;
+        }
     }
 
     // The behaviour before GAWR-7796: as soon as one road segment in the contour takes part in an inwinning, none of
