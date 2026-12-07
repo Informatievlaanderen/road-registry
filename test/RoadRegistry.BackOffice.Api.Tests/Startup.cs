@@ -28,7 +28,6 @@ using SqlStreamStore;
 using System.Reflection;
 using Api.Infrastructure.Controllers;
 using FeatureCompare;
-using FeatureCompare.V1.Translators;
 using Hosts;
 using Infrastructure;
 using Microsoft.AspNetCore.Http;
@@ -75,9 +74,6 @@ public class Startup : TestStartup
         builder
             .RegisterInstance(new FakeBackOfficeS3SqsQueue())
             .As<IBackOfficeS3SqsQueue>();
-        builder
-            .RegisterInstance(new FakeRoadSegmentFeatureCompareStreetNameContextFactoryV1())
-            .As<IRoadSegmentFeatureCompareStreetNameContextFactory>();
     }
 
     protected override void ConfigureServices(HostBuilderContext hostBuilderContext, IServiceCollection services)

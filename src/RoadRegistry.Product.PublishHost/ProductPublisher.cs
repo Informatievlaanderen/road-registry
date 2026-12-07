@@ -38,13 +38,11 @@ namespace RoadRegistry.Product.PublishHost
         private readonly IDbContextFactory<ExtractsDbContext> _extractsDbContextFactory;
         private readonly RecyclableMemoryStreamManager _streamManager;
         private readonly FileEncoding _fileEncoding;
-        private readonly ZipArchiveWriterOptions _writerOptions;
         private readonly ILogger _logger;
 
         public ProductPublisher(
             ProductContext context,
             IDbContextFactory<ExtractsDbContext> extractsDbContextFactory,
-            ZipArchiveWriterOptions writerOptions,
             RecyclableMemoryStreamManager streamManager,
             FileEncoding fileEncoding,
             IStreetNameCache cache,
@@ -55,7 +53,6 @@ namespace RoadRegistry.Product.PublishHost
         {
             _context = context;
             _extractsDbContextFactory = extractsDbContextFactory;
-            _writerOptions = writerOptions;
             _streamManager = streamManager;
             _fileEncoding = fileEncoding;
             _cache = cache;
@@ -109,7 +106,7 @@ namespace RoadRegistry.Product.PublishHost
         {
             var inwinningFilter = await CreateInwinningFilter(cancellationToken);
 
-            var writer = new RoadNetworkForProductPublishToZipArchiveWriter(_writerOptions, _cache, _streamManager, _fileEncoding, inwinningFilter);
+            var writer = new RoadNetworkForProductPublishToZipArchiveWriter(_cache, _streamManager, _fileEncoding, inwinningFilter);
             using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Create, true, Encoding.UTF8);
             await writer.WriteAsync(archive, _context, cancellationToken);
         }

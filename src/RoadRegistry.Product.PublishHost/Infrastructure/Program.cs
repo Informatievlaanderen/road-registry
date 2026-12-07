@@ -37,7 +37,6 @@ public class Program
                         .AddSingleton(new ApplicationMetadata(RoadRegistryApplication.BackOffice))
                         .AddProductContext()
                         .AddExtractsDbContextFactory(QueryTrackingBehavior.NoTracking, WellKnownConnectionNames.Extracts)
-                        .RegisterOptions<ZipArchiveWriterOptions>()
                         .AddStreetNameCache()
 
                         .Configure<AzureBlobOptions>(hostContext.Configuration.GetSection(nameof(AzureBlobOptions)))

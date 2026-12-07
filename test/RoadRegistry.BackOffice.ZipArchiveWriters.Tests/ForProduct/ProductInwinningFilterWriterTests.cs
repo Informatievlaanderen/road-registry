@@ -64,7 +64,7 @@ public class ProductInwinningFilterWriterTests
         await context.RoadNetworkInfo.AddAsync(new RoadNetworkInfo { CompletedImport = true, TotalRoadSegmentShapeLength = shapeLength1 + shapeLength2 + shapeLength3 });
         await context.SaveChangesAsync();
 
-        var sut = new RoadSegmentsToZipArchiveWriter("{0}", new ZipArchiveWriterOptions(), _fixture.StreetNameCache, _fixture.MemoryStreamManager, _fileEncoding, new ProductInwinningFilter([2], []));
+        var sut = new RoadSegmentsToZipArchiveWriter("{0}", _fixture.StreetNameCache, _fixture.MemoryStreamManager, _fileEncoding, new ProductInwinningFilter([2], []));
 
         await new ZipArchiveScenario<ProductContext>(_fixture.MemoryStreamManager, sut)
             .WithContext(context)

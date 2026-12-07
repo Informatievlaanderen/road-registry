@@ -66,7 +66,6 @@ public class Function : RoadRegistryLambdaFunction<MessageHandler>
                 new ZipArchiveWriterFactory(
                     null,
                     new RoadNetworkExtractZipArchiveWriter(
-                        sp.GetService<ZipArchiveWriterOptions>(),
                         sp.GetService<IStreetNameCache>(),
                         sp.GetService<RecyclableMemoryStreamManager>(),
                         sp.GetRequiredService<FileEncoding>(),
@@ -77,13 +76,11 @@ public class Function : RoadRegistryLambdaFunction<MessageHandler>
             .AddScoped<IZipArchiveWriterFactoryForDomainV2>(sp =>
                 new ZipArchiveWriterFactoryForDomainV2(
                     new RoadRegistry.Extracts.ZipArchiveWriters.Writers.Inwinning.RoadNetworkExtractZipArchiveWriter(
-                        sp.GetService<ZipArchiveWriterOptions>(),
                         sp.GetService<RecyclableMemoryStreamManager>(),
                         sp.GetRequiredService<FileEncoding>(),
                         sp.GetRequiredService<ILoggerFactory>()
                     ),
                     new RoadRegistry.Extracts.ZipArchiveWriters.Writers.DomainV2.RoadNetworkExtractZipArchiveWriter(
-                        sp.GetService<ZipArchiveWriterOptions>(),
                         sp.GetService<RecyclableMemoryStreamManager>(),
                         sp.GetRequiredService<FileEncoding>(),
                         sp.GetRequiredService<ILoggerFactory>()
@@ -99,7 +96,6 @@ public class Function : RoadRegistryLambdaFunction<MessageHandler>
             .RegisterOptions<DataValidationOptions>()
             .AddSingleton<IDataValidationTokenProvider, DataValidationTokenProvider>()
             .AddScoped<IDataValidationApiClient, DataValidationApiClient>()
-            .RegisterOptions<ZipArchiveWriterOptions>()
             .AddScoped<RoadNetworkExtractArchiveAssemblerForDomainV2>()
             .AddScoped<RoadNetworkExtractArchiveAssemblerForDomainV1>()
             .AddScoped<IRoadNetworkExtractArchiveAssembler>(sp => new RoadNetworkExtractArchiveAssembler(sp))

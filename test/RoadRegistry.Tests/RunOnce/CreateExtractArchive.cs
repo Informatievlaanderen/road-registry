@@ -31,7 +31,6 @@ public class CreateExtractArchive
     public async Task Run()
     {
         var writer = new RoadNetworkExtractZipArchiveWriter(
-            new ZipArchiveWriterOptions(),
             new RecyclableMemoryStreamManager(),
             FileEncoding.UTF8,
             new NullLoggerFactory());

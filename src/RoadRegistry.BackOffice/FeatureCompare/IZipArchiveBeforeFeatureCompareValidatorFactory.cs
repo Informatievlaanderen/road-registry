@@ -1,5 +1,6 @@
 ﻿namespace RoadRegistry.BackOffice.FeatureCompare;
 
+using Exceptions;
 using RoadRegistry.Extracts;
 
 public interface IZipArchiveBeforeFeatureCompareValidatorFactory
@@ -9,14 +10,10 @@ public interface IZipArchiveBeforeFeatureCompareValidatorFactory
 
 public class ZipArchiveBeforeFeatureCompareValidatorFactory : IZipArchiveBeforeFeatureCompareValidatorFactory
 {
-    private readonly FeatureCompare.V1.Validation.ZipArchiveBeforeFeatureCompareValidator _validatorV1;
     private readonly FeatureCompare.V2.Validation.ZipArchiveBeforeFeatureCompareValidator _validatorV2;
 
-    public ZipArchiveBeforeFeatureCompareValidatorFactory(
-        FeatureCompare.V1.Validation.ZipArchiveBeforeFeatureCompareValidator validatorV1,
-        FeatureCompare.V2.Validation.ZipArchiveBeforeFeatureCompareValidator validatorV2)
+    public ZipArchiveBeforeFeatureCompareValidatorFactory(FeatureCompare.V2.Validation.ZipArchiveBeforeFeatureCompareValidator validatorV2)
     {
-        _validatorV1 = validatorV1;
         _validatorV2 = validatorV2;
     }
 
@@ -27,6 +24,6 @@ public class ZipArchiveBeforeFeatureCompareValidatorFactory : IZipArchiveBeforeF
             return _validatorV2;
         }
 
-        return _validatorV1;
+        throw new ExtractZipArchiveWriterVersionNotSupportedException(zipArchiveWriterVersion);
     }
 }

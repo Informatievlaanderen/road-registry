@@ -21,16 +21,13 @@
     public class RoadNetworkExtractZipArchiveWriterTests
     {
         private readonly RecyclableMemoryStreamManager _memoryStreamManager;
-        private readonly ZipArchiveWriterOptions _zipArchiveWriterOptions;
         private readonly IStreetNameCache _streetNameCache;
         private readonly Mock<IZipArchiveDataProvider> _zipArchiveDataProvider;
 
         public RoadNetworkExtractZipArchiveWriterTests(
-            ZipArchiveWriterOptions zipArchiveWriterOptions,
             IStreetNameCache streetNameCache)
         {
             _memoryStreamManager = new RecyclableMemoryStreamManager();
-            _zipArchiveWriterOptions = zipArchiveWriterOptions;
             _streetNameCache = streetNameCache;
 
             _zipArchiveDataProvider = new Mock<IZipArchiveDataProvider>();
@@ -76,7 +73,6 @@
             fixture.CustomizeNtsPolygon();
 
             var zipArchiveWriter = new RoadNetworkExtractZipArchiveWriter(
-                _zipArchiveWriterOptions,
                 _streetNameCache,
                 _memoryStreamManager,
                 Encoding.UTF8,
@@ -155,7 +151,6 @@
             fixture.CustomizeNtsPolygon();
 
             var zipArchiveWriter = new RoadNetworkExtractZipArchiveWriter(
-                _zipArchiveWriterOptions,
                 _streetNameCache,
                 _memoryStreamManager,
                 Encoding.UTF8,

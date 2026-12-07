@@ -14,13 +14,11 @@ public class RoadNetworkForProductPublishToZipArchiveWriter : IZipArchiveWriter<
     private readonly IZipArchiveWriter<ProductContext> _writer;
 
     public RoadNetworkForProductPublishToZipArchiveWriter(
-        ZipArchiveWriterOptions zipArchiveWriterOptions,
         IStreetNameCache streetNameCache,
         RecyclableMemoryStreamManager manager,
         Encoding encoding,
         ProductInwinningFilter? inwinningFilter = null)
     {
-        ArgumentNullException.ThrowIfNull(zipArchiveWriterOptions);
         ArgumentNullException.ThrowIfNull(streetNameCache);
         ArgumentNullException.ThrowIfNull(manager);
         ArgumentNullException.ThrowIfNull(encoding);
@@ -35,7 +33,7 @@ public class RoadNetworkForProductPublishToZipArchiveWriter : IZipArchiveWriter<
         _writer = new CompositeZipArchiveWriter<ProductContext>(
             new OrganizationsToZipArchiveWriter(extraFileEntryFormat, encoding),
             new RoadNodesToZipArchiveWriter(shapeFileEntryFormat, manager, encoding, inwinningFilter),
-            new RoadSegmentsToZipArchiveWriter(shapeFileEntryFormat, zipArchiveWriterOptions, streetNameCache, manager, encoding, inwinningFilter),
+            new RoadSegmentsToZipArchiveWriter(shapeFileEntryFormat, streetNameCache, manager, encoding, inwinningFilter),
             new RoadSegmentLaneAttributesToZipArchiveWriter(shapeFileEntryFormat, manager, encoding, inwinningFilter),
             new RoadSegmentWidthAttributesToZipArchiveWriter(shapeFileEntryFormat, manager, encoding, inwinningFilter),
             new RoadSegmentSurfaceAttributesToZipArchiveWriter(shapeFileEntryFormat, manager, encoding, inwinningFilter),

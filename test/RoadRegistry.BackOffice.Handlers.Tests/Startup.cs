@@ -7,7 +7,6 @@ using BackOffice.Framework;
 using BackOffice.Uploads;
 using Core;
 using FeatureCompare;
-using FeatureCompare.V1.Readers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;

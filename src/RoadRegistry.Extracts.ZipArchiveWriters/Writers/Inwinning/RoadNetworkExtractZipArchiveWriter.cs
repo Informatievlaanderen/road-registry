@@ -12,12 +12,10 @@ public class RoadNetworkExtractZipArchiveWriter : IZipArchiveWriter
     private readonly CompositeZipArchiveWriter _writer;
 
     public RoadNetworkExtractZipArchiveWriter(
-        ZipArchiveWriterOptions zipArchiveWriterOptions,
         RecyclableMemoryStreamManager manager,
         Encoding encoding,
         ILoggerFactory loggerFactory)
     {
-        ArgumentNullException.ThrowIfNull(zipArchiveWriterOptions);
         ArgumentNullException.ThrowIfNull(manager);
         ArgumentNullException.ThrowIfNull(encoding);
         ArgumentNullException.ThrowIfNull(loggerFactory);

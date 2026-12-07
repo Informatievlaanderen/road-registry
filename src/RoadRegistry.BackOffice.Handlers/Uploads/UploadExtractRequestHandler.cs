@@ -14,6 +14,7 @@ using Framework;
 using Messages;
 using Microsoft.Extensions.Logging;
 using RoadRegistry.Extensions;
+using RoadRegistry.Extracts;
 using RoadRegistry.Extracts.Infrastructure.Extensions;
 using RoadRegistry.Extracts.Uploads;
 using ZipArchiveWriters.Cleaning;
@@ -111,6 +112,11 @@ public class UploadExtractRequestHandler : EndpointRequestHandler<UploadExtractR
             if (download.IsInformative)
             {
                 throw new ExtractRequestMarkedInformativeException(downloadId);
+            }
+
+            if (download.ZipArchiveWriterVersion != WellKnownZipArchiveWriterVersions.DomainV1_2)
+            {
+                throw new ExtractZipArchiveWriterVersionNotSupportedException(download.ZipArchiveWriterVersion);
             }
 
             await CleanArchive(archiveStream, download.ZipArchiveWriterVersion, cancellationToken);
