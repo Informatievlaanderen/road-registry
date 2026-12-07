@@ -8,11 +8,22 @@ public class SafeTextTests
     [InlineData("description")]
     [InlineData("Sint-Genesius-Rode referentie 12")]
     [InlineData("Café (Gent): fase 1/2, 's morgens_v2.")]
-    [InlineData("Café")]
     [InlineData("a - b")]
+    [InlineData("Cafe\u0301")]
+    [InlineData("a\u0301\u0302b")]
     public void FreeTextAcceptsLettersDigitsAndPlainPunctuation(string value)
     {
         SafeText.IsFreeText(value).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("\u0301abc")]
+    [InlineData("a \u0301b")]
+    [InlineData("1\u0301")]
+    [InlineData("a.\u0301")]
+    public void FreeTextRefusesAnAccentWithoutALetterBeforeIt(string value)
+    {
+        SafeText.IsFreeText(value).Should().BeFalse();
     }
 
     [Theory]
@@ -64,6 +75,8 @@ public class SafeTextTests
     [InlineData("a/b")]
     [InlineData("<a>")]
     [InlineData("a%20b")]
+    [InlineData("\u0301abc")]
+    [InlineData("a\u0301bc")]
     public void IdentifierRefusesAnythingElse(string value)
     {
         SafeText.IsIdentifier(value).Should().BeFalse();

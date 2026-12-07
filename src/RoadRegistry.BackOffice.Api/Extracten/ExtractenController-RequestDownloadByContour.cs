@@ -101,7 +101,8 @@ public class ExtractDownloadaanvraagPerContourBodyValidator : AbstractValidator<
                 .WithProblemCode(ProblemCode.Extract.ExterneIdInvalid)
                 .Must(SafeText.IsIdentifier)
                 .WithProblemCode(ProblemCode.Extract.ExterneIdInvalid)
-                // An extract of the data-inwinning is recognised by this prefix, which is put there for the caller.
+                // An extract of the data-inwinning is recognised by this prefix, which only the server itself gives to
+                // an ExterneId. A caller that could send it would have its extract taken for one of the inwinning.
                 .Must(x => !x.StartsWith(ExternalExtractRequestId.InwinningPrefix, StringComparison.OrdinalIgnoreCase))
                 .WithProblemCode(ProblemCode.Extract.ExterneIdInvalid);
         });

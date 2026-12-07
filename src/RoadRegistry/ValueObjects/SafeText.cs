@@ -23,8 +23,38 @@ public static class SafeText
             return false;
         }
 
-        return value.All(character => IsLetterOrDigit(character) || FreeTextPunctuation.Contains(character))
-               && !FormulaTriggers.Contains(value.TrimStart()[0]);
+        if (FormulaTriggers.Contains(value.TrimStart()[0]))
+        {
+            return false;
+        }
+
+        // A letter with an accent can arrive as the letter followed by the accent on its own. Anywhere else such a
+        // mark has no letter to belong to, and would sit unseen on whatever comes before it.
+        var followsLetter = false;
+        foreach (var character in value)
+        {
+            if (char.IsLetter(character))
+            {
+                followsLetter = true;
+            }
+            else if (char.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark)
+            {
+                if (!followsLetter)
+                {
+                    return false;
+                }
+            }
+            else if (char.IsDigit(character) || FreeTextPunctuation.Contains(character))
+            {
+                followsLetter = false;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public static bool IsIdentifier(string? value)
@@ -34,13 +64,6 @@ public static class SafeText
             return false;
         }
 
-        return value.All(character => IsLetterOrDigit(character) || IdentifierPunctuation.Contains(character));
-    }
-
-    private static bool IsLetterOrDigit(char character)
-    {
-        // A letter with an accent can arrive as the letter followed by the accent on its own.
-        return char.IsLetterOrDigit(character)
-               || char.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark;
+        return value.All(character => char.IsLetterOrDigit(character) || IdentifierPunctuation.Contains(character));
     }
 }
