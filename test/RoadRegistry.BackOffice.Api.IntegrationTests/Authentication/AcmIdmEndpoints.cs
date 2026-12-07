@@ -53,7 +53,6 @@
 
             new(HttpMethod.Get, "v1/organizations"),
             new(HttpMethod.Patch, "v1/organizations/{id}", Scopes.DvWrUitzonderingenBeheer),
-            new(HttpMethod.Delete, "v1/organizations/{id}", Scopes.DvWrUitzonderingenBeheer),
 
             new(HttpMethod.Post, "v1/wegsegmenten/acties/wijzigen/attributen", Scopes.DvWrAttribuutWaardenBeheer),
             new(HttpMethod.Post, "v1/wegsegmenten/acties/wijzigen/dynamischeattributen", Scopes.DvWrAttribuutWaardenBeheer),
