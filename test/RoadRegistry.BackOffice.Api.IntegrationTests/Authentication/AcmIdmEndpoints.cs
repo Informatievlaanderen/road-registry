@@ -52,10 +52,8 @@
             new(HttpMethod.Post, "v1/system/snapshots/refresh", Scopes.DvWrUitzonderingenBeheer),
 
             new(HttpMethod.Get, "v1/organizations"),
-            new(HttpMethod.Post, "v1/organizations", Scopes.DvWrUitzonderingenBeheer),
             new(HttpMethod.Patch, "v1/organizations/{id}", Scopes.DvWrUitzonderingenBeheer),
             new(HttpMethod.Delete, "v1/organizations/{id}", Scopes.DvWrUitzonderingenBeheer),
-            new(HttpMethod.Patch, "v1/organizations/{id}/rename", Scopes.DvWrUitzonderingenBeheer),
 
             new(HttpMethod.Post, "v1/wegsegmenten/acties/wijzigen/attributen", Scopes.DvWrAttribuutWaardenBeheer),
             new(HttpMethod.Post, "v1/wegsegmenten/acties/wijzigen/dynamischeattributen", Scopes.DvWrAttribuutWaardenBeheer),

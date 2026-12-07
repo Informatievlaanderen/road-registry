@@ -38,13 +38,11 @@ public partial class OrganizationsController
         var command = new ChangeOrganization
         {
             Code = id,
-            Name = parameters?.Name,
             OvoCode = parameters?.OvoCode,
             KboNumber = parameters?.KboNumber,
             IsMaintainer = parameters?.IsMaintainer
         };
         await validator.ValidateAndThrowAsync(command, cancellationToken);
-        OrganizationTextValidation.ThrowIfInvalid(name: command.Name);
 
         await OrganizationCommandQueue
             .WriteAsync(new Command(command), HttpContext.RequestAborted);
@@ -55,7 +53,6 @@ public partial class OrganizationsController
 
 public sealed class OrganizationChangeParameters
 {
-    public string? Name { get; set; }
     public string? OvoCode { get; set; }
     public string? KboNumber { get; set; }
     public bool? IsMaintainer { get; set; }
