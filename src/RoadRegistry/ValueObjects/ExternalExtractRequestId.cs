@@ -5,6 +5,7 @@ using System;
 public readonly struct ExternalExtractRequestId : IEquatable<ExternalExtractRequestId>
 {
     public const int MaxLength = 256;
+    public const string InwinningPrefix = "INWINNING_";
     private readonly string _value;
 
     public ExternalExtractRequestId(string value)

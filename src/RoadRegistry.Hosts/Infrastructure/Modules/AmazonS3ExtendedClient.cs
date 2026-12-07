@@ -84,7 +84,8 @@ namespace RoadRegistry.Hosts.Infrastructure.Modules
 
             var postPolicy = new PostPolicy(
                 DateTime.UtcNow.Add(request.Expires ?? TimeSpan.FromSeconds(3600)),
-                request.Conditions);
+                request.Conditions,
+                request.MaxContentLength);
 
             var postPolicyJson = JsonSerializer.Serialize(
                 postPolicy,
@@ -129,11 +130,56 @@ namespace RoadRegistry.Hosts.Infrastructure.Modules
         string BucketName,
         string Key,
         IList<ExactMatchCondition> Conditions,
-        TimeSpan? Expires);
+        TimeSpan? Expires,
+        long? MaxContentLength = null);
 
     public sealed record CreatePresignedPostResponse(Uri Url, Dictionary<string, string> Fields);
 
-    public sealed record PostPolicy(DateTime Expiration, IList<ExactMatchCondition> Conditions);
+    // The conditions of a policy are a list of mixed shapes - an object for an exact match, an array for a range -
+    // which is why the policy is written out by hand.
+    [JsonConverter(typeof(PostPolicyConverter))]
+    public sealed record PostPolicy(DateTime Expiration, IList<ExactMatchCondition> Conditions, long? MaxContentLength = null);
+
+    public sealed class PostPolicyConverter : JsonConverter<PostPolicy>
+    {
+        public override PostPolicy? Read(
+            ref Utf8JsonReader reader,
+            Type typeToConvert,
+            JsonSerializerOptions options)
+        {
+            throw new NotImplementedException();
+        }
+
+        public override void Write(
+            Utf8JsonWriter writer,
+            PostPolicy value,
+            JsonSerializerOptions options)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("expiration", value.Expiration);
+            writer.WriteStartArray("conditions");
+
+            foreach (var condition in value.Conditions)
+            {
+                writer.WriteStartObject();
+                writer.WriteString(condition.Key, condition.Value);
+                writer.WriteEndObject();
+            }
+
+            // Without it S3 takes a file of any size on this url.
+            if (value.MaxContentLength is not null)
+            {
+                writer.WriteStartArray();
+                writer.WriteStringValue("content-length-range");
+                writer.WriteNumberValue(0);
+                writer.WriteNumberValue(value.MaxContentLength.Value);
+                writer.WriteEndArray();
+            }
+
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+    }
 
     [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
     [JsonSerializable(typeof(PostPolicy))]

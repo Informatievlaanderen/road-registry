@@ -16,7 +16,8 @@ public partial class OrganizationsController
     private const string ChangeRoute = "{id}";
 
     /// <summary>
-    ///     Changes the organization.
+    ///     Marks the organization as a road maintainer, or no longer as one. Everything else about an organization
+    ///     comes from the Organisatieregister.
     /// </summary>
     /// <param name="parameters">The parameters.</param>
     /// <param name="id">The identifier.</param>
@@ -38,9 +39,6 @@ public partial class OrganizationsController
         var command = new ChangeOrganization
         {
             Code = id,
-            Name = parameters?.Name,
-            OvoCode = parameters?.OvoCode,
-            KboNumber = parameters?.KboNumber,
             IsMaintainer = parameters?.IsMaintainer
         };
         await validator.ValidateAndThrowAsync(command, cancellationToken);
@@ -54,8 +52,5 @@ public partial class OrganizationsController
 
 public sealed class OrganizationChangeParameters
 {
-    public string? Name { get; set; }
-    public string? OvoCode { get; set; }
-    public string? KboNumber { get; set; }
     public bool? IsMaintainer { get; set; }
 };

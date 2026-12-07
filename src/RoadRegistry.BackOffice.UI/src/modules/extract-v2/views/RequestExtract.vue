@@ -91,7 +91,9 @@
             ></vl-textarea>
             <div v-if="!isDescriptionValid(municipalityFlow.description)">
               <vl-alert mod-warning mod-small>
-                Gelieve een beschrijving mee te geven van minimaal 5 en maximaal 250 karakters.
+                Gelieve een beschrijving mee te geven van minimaal 5 en maximaal 250 karakters. Enkel letters, cijfers,
+                spaties en de leestekens - _ . , ( ) ' / : zijn toegelaten, en de beschrijving mag niet beginnen met = +
+                - of @.
               </vl-alert>
             </div>
           </div>
@@ -300,7 +302,9 @@
             ></vl-textarea>
             <div v-if="!isDescriptionValid(contourFlow.description)">
               <vl-alert mod-warning mod-small>
-                Gelieve een beschrijving mee te geven van minimaal 5 en maximaal 250 karakters.
+                Gelieve een beschrijving mee te geven van minimaal 5 en maximaal 250 karakters. Enkel letters, cijfers,
+                spaties en de leestekens - _ . , ( ) ' / : zijn toegelaten, en de beschrijving mag niet beginnen met = +
+                - of @.
               </vl-alert>
             </div>
           </div>
@@ -758,6 +762,7 @@ export default defineComponent({
       if (!description) return false;
       if (description.length < validationRules.minLength) return false;
       if (description.length > validationRules.maxLength) return false;
+      if (!ValidationUtils.isSafeFreeText(description)) return false;
 
       return true;
     },

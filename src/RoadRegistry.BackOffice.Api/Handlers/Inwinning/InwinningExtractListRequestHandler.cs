@@ -27,7 +27,7 @@ public class InwinningExtractListRequestHandler : EndpointRequestHandler<Inwinni
     {
         var extractRequestsQuery = _extractsDbContext.ExtractRequests
             .AsNoTracking()
-            .Where(er => er.ExternalRequestId.StartsWith("INWINNING_"));
+            .Where(er => er.ExternalRequestId.StartsWith(ExternalExtractRequestId.InwinningPrefix));
 
         if (request.OrganizationCode is not null)
         {

@@ -32,7 +32,8 @@ namespace RoadRegistry.BackOffice.Api.Infrastructure
                     _bucketOptions.BucketName,
                 job.UploadBlobName,
                     new List<ExactMatchCondition>(),
-                    TimeSpan.FromMinutes(_bucketOptions.UrlExpirationInMinutes)));
+                    TimeSpan.FromMinutes(_bucketOptions.UrlExpirationInMinutes),
+                    _bucketOptions.MaxUploadSizeInBytes));
             return response;
         }
     }

@@ -104,8 +104,7 @@ public class ExtractDownloadaanvraagPerNisCodeBodyValidator : AbstractValidator<
             .Must(BeKnownNisCode).WithErrorCode("NotFound").WithMessage(body => $"Er werd geen gemeente/stad gevonden voor de NIS-code '{body.NisCode}'");
 
         RuleFor(c => c.Beschrijving)
-            .NotEmpty().WithProblemCode(ProblemCode.Extract.BeschrijvingIsRequired)
-            .MaximumLength(ExtractDescription.MaxLength).WithProblemCode(ProblemCode.Extract.BeschrijvingTooLong);
+            .ValidExtractBeschrijving();
     }
 
     private bool BeKnownNisCode(string nisCode)

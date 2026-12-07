@@ -160,11 +160,7 @@ public sealed class ExtractDownloadaanvraagPerBestandValidator : AbstractValidat
             .WithProblemCode(ProblemCode.Extract.ProjectionInvalid);
 
         RuleFor(c => c.Beschrijving)
-            .Cascade(CascadeMode.Stop)
-            .NotEmpty()
-            .WithProblemCode(ProblemCode.Extract.BeschrijvingIsRequired)
-            .MaximumLength(ExtractDescription.MaxLength)
-            .WithProblemCode(ProblemCode.Extract.BeschrijvingTooLong);
+            .ValidExtractBeschrijving();
     }
 
     private bool BeExpectedProjectionFormat(ExtractDownloadaanvraagPerBestandItem item)
