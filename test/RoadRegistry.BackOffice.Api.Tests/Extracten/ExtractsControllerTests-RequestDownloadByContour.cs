@@ -152,4 +152,58 @@ public class ExtractDownloadaanvraagPerContourBodyValidatorTests
         var error = result.Errors.First();
         error.ErrorCode.Should().Be("ExtractBeschrijvingTooLong");
     }
+
+    [Theory]
+    [InlineData("<script>alert(1)</script>")]
+    [InlineData("description%20encoded")]
+    [InlineData("&lt;b&gt;")]
+    [InlineData("=1+1")]
+    [InlineData("-description")]
+    public async Task WhenBeschrijvingHasCharactersThatAreNotAllowed_ThenError(string beschrijving)
+    {
+        var result = await _validator.ValidateAsync(new ExtractDownloadaanvraagPerContourBody(ValidContour, beschrijving, false, null));
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Count.Should().Be(1);
+        var error = result.Errors.First();
+        error.ErrorCode.Should().Be("ExtractBeschrijvingInvalid");
+    }
+
+    [Theory]
+    [InlineData("Sint-Genesius-Rode referentie 12")]
+    [InlineData("Café (Gent): fase 1/2, 's morgens.")]
+    public async Task WhenBeschrijvingHasLettersDigitsAndPlainPunctuation_ThenNone(string beschrijving)
+    {
+        var result = await _validator.ValidateAsync(new ExtractDownloadaanvraagPerContourBody(ValidContour, beschrijving, false, null));
+
+        result.IsValid.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("external-request-id-1")]
+    [InlineData("GRB_12345")]
+    public async Task WhenExterneIdIsAnIdentifier_ThenNone(string externeId)
+    {
+        var result = await _validator.ValidateAsync(new ExtractDownloadaanvraagPerContourBody(ValidContour, ValidDescription, false, externeId));
+
+        result.IsValid.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("<script>")]
+    [InlineData("id with spaces")]
+    [InlineData("id%20encoded")]
+    // The prefix by which an extract of the data-inwinning is told apart: not for a caller to choose.
+    [InlineData("INWINNING_11001")]
+    [InlineData("inwinning_11001")]
+    public async Task WhenExterneIdIsNotAllowed_ThenError(string externeId)
+    {
+        var result = await _validator.ValidateAsync(new ExtractDownloadaanvraagPerContourBody(ValidContour, ValidDescription, false, externeId));
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Count.Should().Be(1);
+        var error = result.Errors.First();
+        error.ErrorCode.Should().Be("ExtractExterneIdInvalid");
+    }
 }

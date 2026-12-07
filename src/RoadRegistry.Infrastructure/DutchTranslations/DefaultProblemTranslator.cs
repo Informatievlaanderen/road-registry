@@ -72,6 +72,10 @@ public class DefaultProblemTranslator : ProblemTranslatorBase
                     $"Beschrijving mag niet langer zijn dan {ExtractDescription.MaxLength} karakters.")
             },
             {
+                ProblemCode.Extract.BeschrijvingInvalid, problem => new(problem.Severity, "BeschrijvingOngeldig",
+                    "Beschrijving mag enkel letters, cijfers, spaties en de leestekens - _ . , ( ) ' / : bevatten, en mag niet beginnen met = + - of @.")
+            },
+            {
                 ProblemCode.Extract.ExterneIdInvalid, problem => new(problem.Severity, "ExterneIdOngeldig",
                     "ExterneId is ongeldig.")
             },

@@ -79,7 +79,8 @@
             <div v-if="!isReferentieValid(municipalityFlow.referentie)">
               <vl-alert mod-warning mod-small>
                 Gelieve een optionele referentie mee te geven van maximaal
-                {{ validation.referentie.maxLength }} karakters.
+                {{ validation.referentie.maxLength }} karakters. Enkel letters, cijfers, spaties en de leestekens - _ .
+                , ( ) ' / : zijn toegelaten.
               </vl-alert>
             </div>
             <div class="vl-form-col--12-12">
@@ -289,6 +290,7 @@ export default defineComponent({
 
       if (!referentie) return true;
       if (referentie.length > validationRules.maxLength) return false;
+      if (!ValidationUtils.hasOnlySafeTextCharacters(referentie)) return false;
 
       return true;
     },

@@ -74,7 +74,13 @@ public class GetUploadFilePreSignedUrlRequestHandler : EndpointRequestHandler<Ge
                 Expires = _clock
                     .GetCurrentInstant()
                     .Plus(Duration.FromSeconds(_s3Options.ExpiresInSeconds))
-                    .ToDateTimeUtc()
+                    .ToDateTimeUtc(),
+                // Makes the browser save the file rather than show it. The name is built here: the one in the
+                // metadata of the blob was given by whoever uploaded it, and the identifier by whoever asks.
+                ResponseHeaderOverrides = new ResponseHeaderOverrides
+                {
+                    ContentDisposition = $"attachment; filename=\"{(SafeText.IsIdentifier(archiveId.ToString()) ? archiveId.ToString() : "upload")}.zip\""
+                }
             });
 
         return new GetUploadFilePreSignedUrlResponse(preSignedUrl, fileName);

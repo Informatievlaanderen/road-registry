@@ -44,6 +44,7 @@ public partial class OrganizationsController
             IsMaintainer = parameters?.IsMaintainer
         };
         await validator.ValidateAndThrowAsync(command, cancellationToken);
+        OrganizationTextValidation.ThrowIfInvalid(name: command.Name);
 
         await OrganizationCommandQueue
             .WriteAsync(new Command(command), HttpContext.RequestAborted);

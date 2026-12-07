@@ -41,6 +41,7 @@ public partial class OrganizationsController
             KboNumber = parameters?.KboNumber
         };
         await validator.ValidateAndThrowAsync(command, cancellationToken);
+        OrganizationTextValidation.ThrowIfInvalid(code: command.Code, name: command.Name);
 
         await OrganizationCommandQueue
             .WriteAsync(new Command(command), HttpContext.RequestAborted);

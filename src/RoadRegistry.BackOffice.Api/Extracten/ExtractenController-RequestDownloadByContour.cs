@@ -89,18 +89,20 @@ public class ExtractDownloadaanvraagPerContourBodyValidator : AbstractValidator<
             ;
 
         RuleFor(c => c.Beschrijving)
-            .Cascade(CascadeMode.Stop)
-            .NotEmpty()
-            .WithProblemCode(ProblemCode.Extract.BeschrijvingIsRequired)
-            .MaximumLength(ExtractDescription.MaxLength)
-            .WithProblemCode(ProblemCode.Extract.BeschrijvingTooLong);
+            .ValidExtractBeschrijving();
 
         When(x => x.ExterneId is not null, () =>
         {
             RuleFor(x => x.ExterneId)
+                .Cascade(CascadeMode.Stop)
                 .NotEmpty()
                 .WithProblemCode(ProblemCode.Extract.ExterneIdInvalid)
                 .Must(ExternalExtractRequestId.AcceptsValue)
+                .WithProblemCode(ProblemCode.Extract.ExterneIdInvalid)
+                .Must(SafeText.IsIdentifier)
+                .WithProblemCode(ProblemCode.Extract.ExterneIdInvalid)
+                // An extract of the data-inwinning is recognised by this prefix, which is put there for the caller.
+                .Must(x => !x.StartsWith(ExternalExtractRequestId.InwinningPrefix, StringComparison.OrdinalIgnoreCase))
                 .WithProblemCode(ProblemCode.Extract.ExterneIdInvalid);
         });
     }

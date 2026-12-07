@@ -21,6 +21,20 @@ const ValidationUtils = {
       }));
     });
   },
+
+  // The same rule the API holds the description of a new extract to: letters, digits, spaces and a few punctuation
+  // marks, so no markup or encoded forms of it.
+  hasOnlySafeTextCharacters: (value: string): boolean => {
+    return /^[\p{L}\p{Nd}\p{Mn} \-_.,()'/:]*$/u.test(value);
+  },
+
+  // A spreadsheet reads a value that starts with = + - or @ as a formula, and the description ends up in the dbase
+  // files of the extract.
+  isSafeFreeText: (value: string): boolean => {
+    if (!value || !value.trim()) return false;
+
+    return ValidationUtils.hasOnlySafeTextCharacters(value) && !/^[=+\-@]/.test(value.trimStart());
+  },
 };
 
 export default ValidationUtils;

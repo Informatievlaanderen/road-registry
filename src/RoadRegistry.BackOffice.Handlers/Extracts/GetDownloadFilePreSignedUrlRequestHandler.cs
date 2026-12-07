@@ -88,7 +88,12 @@ public class GetDownloadFilePreSignedUrlRequestHandler : EndpointRetryableReques
                 Expires = Clock
                     .GetCurrentInstant()
                     .Plus(Duration.FromSeconds(_s3Options.ExpiresInSeconds))
-                    .ToDateTimeUtc()
+                    .ToDateTimeUtc(),
+                // Makes the browser save the file rather than show it.
+                ResponseHeaderOverrides = new ResponseHeaderOverrides
+                {
+                    ContentDisposition = $"attachment; filename=\"{downloadId.ToGuid():N}.zip\""
+                }
             });
 
         return new GetDownloadFilePreSignedUrlResponse(preSignedUrl);

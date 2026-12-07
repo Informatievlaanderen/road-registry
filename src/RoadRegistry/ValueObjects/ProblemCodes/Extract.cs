@@ -9,6 +9,7 @@ public sealed partial record ProblemCode
         public static readonly ProblemCode ContourInvalid = new("ExtractContourInvalid");
         public static readonly ProblemCode BeschrijvingIsRequired = new("ExtractBeschrijvingIsRequired");
         public static readonly ProblemCode BeschrijvingTooLong = new("ExtractBeschrijvingTooLong");
+        public static readonly ProblemCode BeschrijvingInvalid = new("ExtractBeschrijvingInvalid");
         public static readonly ProblemCode ExterneIdInvalid = new("ExtractExterneIdInvalid");
         public static readonly ProblemCode ProjectionInvalid  = new("ExtractProjectionInvalid");
         public static readonly ProblemCode NisCodeIsRequired = new("ExtractNisCodeIsRequired");

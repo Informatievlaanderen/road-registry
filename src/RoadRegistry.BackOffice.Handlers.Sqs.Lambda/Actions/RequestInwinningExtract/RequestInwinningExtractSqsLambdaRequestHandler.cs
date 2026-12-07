@@ -148,7 +148,7 @@ public sealed class RequestInwinningExtractSqsLambdaRequestHandler : SqsLambdaHa
     private static string BuildExternalRequestId(string niscode)
     {
         // don't change the format, it's used in backend and frontend
-        return $"INWINNING_{niscode}";
+        return $"{ExternalExtractRequestId.InwinningPrefix}{niscode}";
     }
 
     protected override Task ValidateIfMatchHeaderValue(RequestInwinningExtractSqsLambdaRequest request, CancellationToken cancellationToken)

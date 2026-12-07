@@ -308,6 +308,7 @@ namespace RoadRegistry.Jobs.Processor
                     }
 
                     _logger.LogInformation("Malware found: {Malware}", blob.MalwareFound());
+                    ThrowIfNotAZipArchive(blob, writeableBlobStream);
 
                     var uploadId = new UploadId(Guid.NewGuid());
                     var fileNames = blob.Metadata
@@ -400,6 +401,7 @@ namespace RoadRegistry.Jobs.Processor
             }
 
             _logger.LogInformation("Malware found: {Malware}", blob.MalwareFound());
+            ThrowIfNotAZipArchive(blob, writeableBlobStream);
 
             var uploadId = new UploadId(Guid.NewGuid());
             var fileNames = blob.Metadata
@@ -437,6 +439,33 @@ namespace RoadRegistry.Jobs.Processor
             }
 
             return (uploadId, extractDownload, extractRequest);
+        }
+
+        // Whatever is stashed can be downloaded again by anyone who may see the extract, under a name ending in .zip.
+        // A delivery that is not an archive is therefore turned away here, before it is kept, rather than by the
+        // lambda that reads it afterwards. One in which malware was found is left to the lambda to report: it is
+        // stashed empty.
+        private void ThrowIfNotAZipArchive(BlobObject blob, Stream stream)
+        {
+            if (blob.MalwareFound())
+            {
+                return;
+            }
+
+            try
+            {
+                stream.Position = 0;
+                using var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
+                _ = archive.Entries.Count;
+            }
+            catch (InvalidDataException)
+            {
+                throw ToDutchValidationException(ProblemCode.Extract.CorruptArchive, WellKnownProblemTranslators.Default);
+            }
+            finally
+            {
+                stream.Position = 0;
+            }
         }
 
         private void RemoveUnknownFilesForDomainV2(Stream stream)
