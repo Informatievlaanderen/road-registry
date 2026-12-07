@@ -1,3 +1,10 @@
+## [5.39.8](https://github.com/informatievlaanderen/road-registry/compare/v5.39.7...v5.39.8) (2026-12-07)
+
+
+### Bug Fixes
+
+* **extract:** keep outlined road segments editable in a V1 extract ([311a380](https://github.com/informatievlaanderen/road-registry/commit/311a3805e7f5de62c33b7f3dd7b38efc7f4d61f5))
+
 ## [5.39.7](https://github.com/informatievlaanderen/road-registry/compare/v5.39.6...v5.39.7) (2026-12-01)
 
 
