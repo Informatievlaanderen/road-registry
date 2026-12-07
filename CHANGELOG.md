@@ -1,3 +1,15 @@
+# [5.43.0](https://github.com/informatievlaanderen/road-registry/compare/v5.42.0...v5.43.0) (2026-12-07)
+
+
+### Bug Fixes
+
+* **extract:** keep outlined road segments editable in a V1 extract ([8aabaf6](https://github.com/informatievlaanderen/road-registry/commit/8aabaf6a508ba43a3fddded432546003c9fe152d))
+
+
+### Features
+
+* **api:** tighten input validation and remove obsolete endpoints GAWR-7586 ([7b2113e](https://github.com/informatievlaanderen/road-registry/commit/7b2113edc5a56e7d0afb93f85bd0bdf94830074b))
+
 # [5.42.0](https://github.com/informatievlaanderen/road-registry/compare/v5.41.0...v5.42.0) (2026-12-01)
 
 
