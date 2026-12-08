@@ -1,0 +1,80 @@
+# RoadRegistry.BackOffice.Bff
+
+The backend for frontend (BFF) of the Road Registry portal. It logs users in at ACM/IDM and keeps their tokens, so
+those never reach the browser. The browser only holds a session cookie that script cannot read.
+
+```
+browser  ->  BFF  ->  public API  ->  BackOffice API
+```
+
+## What it does
+
+| Endpoint | |
+|---|---|
+| `GET /api/auth/login?returnTo=/path` | A page the browser goes to. Redirects to ACM/IDM (authorization code flow with PKCE). |
+| `GET /api/auth/callback` | Where ACM/IDM sends the browser back. Starts the session and redirects to `returnTo` in the portal. |
+| `POST /api/auth/logout` | Ends the session. Answers with `logoutUrl`, where the portal sends the browser to log out of ACM/IDM too. |
+| `GET /api/me` | The claims of the logged in user, or 401. |
+| `GET /health` | For the load balancer. |
+| anything in `Proxy:AllowedPathPrefixes` | Sent on to the API with the token of the user added. Anything else is a 404. |
+
+Every call except the login, the callback and the health check must carry an `X-Requested-With` header, and an
+`Origin` - when the browser sends one - that is the portal.
+
+## Switching it on
+
+The portal uses the BFF when `FeatureToggles__UseBff` is `true` and `BFF_ENDPOINT` is the address of the BFF. With
+the toggle off the portal works as before and the BFF is not called at all. With the toggle on, logging in with an
+API key is no longer possible: ACM/IDM is the only way in.
+
+## Configuration
+
+Settings are read from `appsettings.json` and from environment variables (`Portal__BaseUrl` for `Portal:BaseUrl`).
+The BFF refuses to start when a required setting is missing and says which one.
+
+| Setting | Required | |
+|---|---|---|
+| `Bff:PublicBaseUrl` | behind a load balancer | The public address of the BFF, e.g. `https://bff.wegen.vlaanderen.be`. The callback address registered at ACM/IDM is this plus `/api/auth/callback`. |
+| `Portal:BaseUrl` | yes | The portal, e.g. `https://backoffice.wegen.vlaanderen.be`. The only origin that may call the BFF. |
+| `IdentityProvider:Authority` | yes | `https://authenticatie-ti.vlaanderen.be/op` (test, staging) or `https://authenticatie.vlaanderen.be/op` (production). |
+| `IdentityProvider:ClientId` | yes | The client of the BFF at ACM/IDM. |
+| `IdentityProvider:ClientSecret` | yes | Secret. |
+| `IdentityProvider:Scopes` | | `offline_access` is what makes ACM/IDM hand out a refresh token; without it a session ends after an hour. |
+| `IdentityProvider:PostLogoutRedirectUri` | | Defaults to `Portal:BaseUrl`. Must be registered at ACM/IDM. |
+| `Session:LifetimeInMinutes` | | How long a session lasts without activity. Default 60. |
+| `Session:Store` | | `DynamoDb` (default) or `InMemory` (local development only). |
+| `Session:DynamoDb:TableName` | with DynamoDb | See below. |
+| `ApiToken:Mode` | | `RoadRegistryJwt` (default) or `TokenExchange`. |
+| `ApiToken:RoadRegistryJwt:SharedSigningKey` | with RoadRegistryJwt | Secret. The same value as `OpenIdConnectOptions:JwtSharedSigningKey` of the BackOffice API. |
+| `ApiToken:RoadRegistryJwt:Issuer`, `:Audience` | with RoadRegistryJwt | The same values as `OpenIdConnectOptions:JwtIssuer` and `:JwtAudience` of the BackOffice API. |
+| `ApiToken:RoadRegistryJwt:ExpiresInMinutes` | with RoadRegistryJwt | |
+| `ApiToken:TokenExchange:Audience` or `:Resource` | with TokenExchange | Exactly one of both: the client id or the registered address of the API at ACM/IDM. |
+| `Proxy:ApiBaseUrl` | yes | The public API, e.g. `https://api.basisregisters.vlaanderen.be`. |
+| `Proxy:ApiKey` | on every environment | Secret. The API key of the BFF at the public API, sent as `x-api-key` with every call. Without it all users of the portal together share the rate limit for anonymous callers (429). One key per environment. |
+
+### The DynamoDB table
+
+- partition key `SessionId` (string)
+- TTL on the attribute `ExpiresAt`
+- encryption at rest
+- the task role needs `GetItem`, `PutItem`, `UpdateItem` and `DeleteItem`
+
+Besides one item per session the table holds one item, `dataprotection-keys`, with the keys that encrypt the cookie
+and the stored tokens. It is what lets two instances read each other's cookies. It has no `ExpiresAt` and must not be
+removed: without it everyone is logged out.
+
+### The two ways to get a token for the API
+
+`RoadRegistryJwt` builds the token the BackOffice API hands out itself today after a login from the portal. It works
+without anything new at ACM/IDM. `TokenExchange` has ACM/IDM exchange the access token of the user for one meant for
+the API (RFC 8693), which the API then checks at ACM/IDM. It has only been run against a stand-in for ACM/IDM so far.
+
+## Running it locally
+
+```
+dotnet run --project src/RoadRegistry.BackOffice.Bff --environment development --urls http://localhost:10012
+```
+
+`appsettings.development.json` points at the local identity provider and the local BackOffice API, and keeps the
+sessions in memory. The local identity provider has to know `http://localhost:10012/api/auth/callback` as a redirect
+address. In the portal, set `VUE_APP_FEATURETOGGLES_USEBFF=true` in `.env.development`.

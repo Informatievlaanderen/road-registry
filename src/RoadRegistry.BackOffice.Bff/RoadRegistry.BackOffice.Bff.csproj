@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <Import Project="..\..\.build\Be.Vlaanderen.Basisregisters.Build.Pipeline\Content\Be.Vlaanderen.Basisregisters.Build.Pipeline.Settings.App.props"/>
+  <PropertyGroup>
+    <RootNamespace>RoadRegistry.BackOffice.Bff</RootNamespace>
+    <AssemblyName>RoadRegistry.BackOffice.Bff</AssemblyName>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Platforms>AnyCPU;x64;x86</Platforms>
+    <ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
+    <EnableDefaultContentItems>false</EnableDefaultContentItems>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The role-to-scope mapping of the API, compiled in rather than copied, so the token the BFF builds for a user
+         can never drift from the one the API builds for that same user. -->
+    <Compile Include="..\RoadRegistry.BackOffice.Api\Infrastructure\Authentication\RoadRegistryClaim.cs" Link="Tokens\Api\RoadRegistryClaim.cs" />
+    <Compile Include="..\RoadRegistry.BackOffice.Api\Infrastructure\Authentication\RoadRegistryRoles.cs" Link="Tokens\Api\RoadRegistryRoles.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="AWSSDK.DynamoDBv2"/>
+    <PackageReference Include="Be.Vlaanderen.Basisregisters.Auth.AcmIdm"/>
+    <PackageReference Include="DataDog.Trace.Bundle"/>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect"/>
+    <PackageReference Include="Serilog.Extensions.Hosting"/>
+    <PackageReference Include="Serilog.Formatting.Compact"/>
+    <PackageReference Include="Serilog.Settings.Configuration"/>
+    <PackageReference Include="Serilog.Sinks.Console"/>
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt"/>
+    <PackageReference Include="Yarp.ReverseProxy"/>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Dockerfile" CopyToOutputDirectory="Always" Pack="false"/>
+    <Content Include="appsettings.json" CopyToOutputDirectory="Always" Pack="false"/>
+    <Content Include="appsettings.*.json" CopyToOutputDirectory="Always" Pack="false"/>
+    <Content Include="init.sh" CopyToOutputDirectory="Always" Pack="false"/>
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>$(AssemblyName).Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

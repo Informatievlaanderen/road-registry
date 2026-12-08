@@ -8,7 +8,7 @@ public sealed record RoadRegistryClaim(string Role)
     public const string ClaimType = "dv_wegenregister";
     private const string ClaimValuePrefix = "DVWegenregister-";
 
-    public static RoadRegistryClaim ReadFrom(Claim claim)
+    public static RoadRegistryClaim? ReadFrom(Claim claim)
     {
         if (claim.Type != ClaimType)
         {

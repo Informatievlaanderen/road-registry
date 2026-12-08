@@ -85,6 +85,27 @@ jobs:
       use-packages-lock: false
     secrets: inherit
 
+  # Built and tested with every release, so the image is known to build. It is not in the push and deploy lists
+  # further down yet: those need the image repository and the service to exist, and a leg that fails there would
+  # hold back the deploy of everything else. Add "backoffice-bff" to push_images and to the deploy matrices (also in
+  # deploy.yml) once the infrastructure for the BFF is there.
+  build-backoffice-bff:
+    name: Build BackOffice Bff
+    uses: Informatievlaanderen/build-pipeline/.github/workflows/build-image-v2.yml@main
+    needs: [set-release-version]
+    if: ${{ (github.repository_owner == 'Informatievlaanderen') && (needs.set-release-version.outputs.version != 'none') }}
+    with:
+      registry: ${{ vars.VBR_DEVOPS_DOCKER_REGISTRY }}/road
+      image-file: rr-backoffice-bff-image.tar
+      image-name: backoffice-bff
+      test-project: RoadRegistry.BackOffice.Bff.Tests
+      build-project: RoadRegistry.BackOffice.Bff
+      semver: ${{ needs.set-release-version.outputs.version }}
+      dotnet-version: ${{ vars.VBR_DOTNET_VERSION_10 }}
+      prerestore-script: ./pre-restore.sh
+      use-packages-lock: false
+    secrets: inherit
+
   build-backoffice-ui:
     name: Build BackOffice UI
     uses: ./.github/workflows/build-image-nodejs.yml
@@ -379,6 +400,7 @@ jobs:
         build-adminhost,
         build-jobs-processor,
         build-backoffice-api,
+        build-backoffice-bff,
         build-backoffice-commandhost,
         build-backoffice-eventhost,
         build-backoffice-ui,
