@@ -3,10 +3,10 @@
     <wr-h2>Aanmelden</wr-h2>
 
     <div class="vl-form-grid vl-form-grid--is-stacked">
-      <div class="vl-form-col--12-12">
+      <div v-if="!useBff" class="vl-form-col--12-12">
         <label for="personApiKey">API sleutel</label>
       </div>
-      <div class="vl-form-col--12-12">
+      <div v-if="!useBff" class="vl-form-col--12-12">
         <input
           type="text"
           id="personApiKey"
@@ -18,9 +18,9 @@
       </div>
       <div class="vl-form-col--12-12">
         <vl-action-group>
-          <vl-button v-if="isLoginInProgress" mod-loader mod-disabled>Aanmelden</vl-button>
-          <vl-button v-else @click="loginApiKey">Aanmelden</vl-button>
-          <vl-button v-if="useAcmIdm" @click="loginAcmIdm">Aanmelden met ACM/IDM</vl-button>
+          <vl-button v-if="!useBff && isLoginInProgress" mod-loader mod-disabled>Aanmelden</vl-button>
+          <vl-button v-else-if="!useBff" @click="loginApiKey">Aanmelden</vl-button>
+          <vl-button v-if="useAcmIdm || useBff" @click="loginAcmIdm">Aanmelden met ACM/IDM</vl-button>
         </vl-action-group>
       </div>
       <div class="vl-form-col--12-12">
@@ -59,6 +59,10 @@ export default defineComponent({
   computed: {
     useAcmIdm() {
       return featureToggles.useAcmIdm;
+    },
+    // With the BFF, ACM/IDM is the only way in: no API key field.
+    useBff() {
+      return featureToggles.useBff;
     },
   },
   methods: {

@@ -5,10 +5,14 @@ import axios from "axios";
 import { trimEnd } from "lodash";
 import { featureToggles, API_ENDPOINT } from "@/environment";
 import BackOfficeApi from "./backoffice-api";
+import BffApi from "./bff-api";
 import { downloadFile } from "@/core/utils/file-utils";
 
 const directApiEndpoint = trimEnd(API_ENDPOINT, "/");
-const apiEndpoint = trimEnd(featureToggles.useDirectApiCalls ? directApiEndpoint : "/public", "/");
+// With the BFF switched on every call of the portal goes through it.
+const apiEndpoint = featureToggles.useBff
+  ? BffApi.endpoint
+  : trimEnd(featureToggles.useDirectApiCalls ? directApiEndpoint : "/public", "/");
 const useBackOfficeApi = process.env.NODE_ENV !== "production";
 
 export const PublicApi = {

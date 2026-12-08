@@ -52,6 +52,13 @@ const createAxiosInstance = (options?: AxiosHttpApiClientOptions) => {
     const apiKey = AuthService.getApiKey();
     if (apiKey) {
       config.headers["x-api-key"] = apiKey;
+    } else if (featureToggles.useBff) {
+      // The call goes to the BFF, which knows the user by the session cookie: the browser has to be told to send that
+      // cookie along to another origin. There is no token to add, the portal does not have one.
+      config.withCredentials = true;
+      // The BFF refuses calls without this header. Another site cannot add it to a request it makes the browser do,
+      // so it proves the call comes from the portal.
+      config.headers["X-Requested-With"] = "XMLHttpRequest";
     } else {
       const token = AuthService.getAccessToken();
       if (token) {
