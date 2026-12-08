@@ -26,7 +26,7 @@ public class RoadSegmentsArchiveWriterTests
     [Fact]
     public Task ArchiveCanNotBeNull()
     {
-        var sut = new RoadSegmentsToZipArchiveWriter("{0}", new ZipArchiveWriterOptions(), new FakeStreetNameCache(), _fixture.MemoryStreamManager, _fileEncoding);
+        var sut = new RoadSegmentsToZipArchiveWriter("{0}", new FakeStreetNameCache(), _fixture.MemoryStreamManager, _fileEncoding);
         return Assert.ThrowsAsync<ArgumentNullException>(
             () => sut.WriteAsync(null, new ProductContext(), default));
     }
@@ -34,7 +34,7 @@ public class RoadSegmentsArchiveWriterTests
     [Fact]
     public Task ContextCanNotBeNull()
     {
-        var sut = new RoadSegmentsToZipArchiveWriter("{0}", new ZipArchiveWriterOptions(), new FakeStreetNameCache(), _fixture.MemoryStreamManager, _fileEncoding);
+        var sut = new RoadSegmentsToZipArchiveWriter("{0}", new FakeStreetNameCache(), _fixture.MemoryStreamManager, _fileEncoding);
         return Assert.ThrowsAsync<ArgumentNullException>(
             () => sut.WriteAsync(new ZipArchive(Stream.Null, ZipArchiveMode.Create, true), null, default));
     }
@@ -42,7 +42,7 @@ public class RoadSegmentsArchiveWriterTests
     [Fact]
     public async Task WithEmptyRoadNetworkWritesArchiveWithExpectedEntries()
     {
-        var sut = new RoadSegmentsToZipArchiveWriter("{0}", new ZipArchiveWriterOptions(), new FakeStreetNameCache(), _fixture.MemoryStreamManager, _fileEncoding);
+        var sut = new RoadSegmentsToZipArchiveWriter("{0}", new FakeStreetNameCache(), _fixture.MemoryStreamManager, _fileEncoding);
 
         var db = await _fixture.CreateDatabaseAsync();
         var context = await _fixture.CreateProductContextAsync(db);

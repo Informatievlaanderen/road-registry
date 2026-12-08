@@ -1004,6 +1004,10 @@ public class DefaultProblemTranslator : ProblemTranslatorBase
                     "Upload is niet toegelaten voor een informatieve extractaanvraag.")
             },
             {
+                ProblemCode.Upload.UploadNotAllowedForObsoleteExtractVersion, problem => new(problem.Severity, "ExtractVersieVerouderd",
+                    "Dit extract werd in een verouderd formaat aangemaakt en kan niet meer opgeladen worden. Vraag een nieuw extract aan.")
+            },
+            {
                 ProblemCode.Upload.UnexpectedError, problem => new(problem.Severity, "OnverwachteFout",
                     "Onverwachte fout bij de verwerking van het zip-bestand.")
             },

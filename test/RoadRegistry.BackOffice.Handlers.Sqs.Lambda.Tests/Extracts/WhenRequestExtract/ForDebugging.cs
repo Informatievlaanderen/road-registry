@@ -118,7 +118,6 @@ public class ForDebugging
             .AddSingleton(Mock.Of<IIdempotentCommandHandler>())
             .AddSingleton(Mock.Of<IRoadRegistryContext>())
             .AddSingleton(Mock.Of<IExtractUploadFailedEmailClient>())
-            .AddSingleton(new ZipArchiveWriterOptions())
             .AddSingleton(new RecyclableMemoryStreamManager())
             .AddSingleton(FileEncoding.UTF8)
 
@@ -130,7 +129,6 @@ public class ForDebugging
                 new ZipArchiveWriterFactory(
                     null,
                     new RoadNetworkExtractZipArchiveWriter(
-                        sp.GetService<ZipArchiveWriterOptions>(),
                         sp.GetService<IStreetNameCache>(),
                         sp.GetService<RecyclableMemoryStreamManager>(),
                         sp.GetRequiredService<FileEncoding>(),

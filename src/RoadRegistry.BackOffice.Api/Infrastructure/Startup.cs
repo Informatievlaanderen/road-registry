@@ -243,7 +243,6 @@ public class Startup
             .AddFeatureCompare()
             .AddSingleton<IBeforeFeatureCompareZipArchiveCleanerFactory, BeforeFeatureCompareZipArchiveCleanerFactory>()
             .AddSingleton<ProblemDetailsHelper>()
-            .RegisterOptions<ZipArchiveWriterOptions>()
             .RegisterOptions<ExtractDownloadsOptions>()
             .RegisterOptions<ExtractUploadsOptions>()
             .RegisterOptions<OpenIdConnectOptions>()

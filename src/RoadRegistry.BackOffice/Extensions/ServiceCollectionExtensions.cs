@@ -184,55 +184,12 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddFeatureCompare(this IServiceCollection services)
     {
         return services
-            .AddFeatureCompareV1()
             .AddFeatureCompareV2()
             .AddFeatureCompareDomainV2()
             .AddFeatureCompareInwinning()
             .AddSingleton<ITransactionZoneZipArchiveReader, TransactionZoneZipArchiveReader>()
             .AddSingleton<IZipArchiveBeforeFeatureCompareValidatorFactory, ZipArchiveBeforeFeatureCompareValidatorFactory>()
             .AddSingleton<IZipArchiveFeatureCompareTranslatorFactory, ZipArchiveFeatureCompareTranslatorFactory>()
-            ;
-    }
-
-    private static IServiceCollection AddFeatureCompareV1(this IServiceCollection services)
-    {
-        return services
-            .AddSingleton<FeatureCompare.V1.Readers.TransactionZoneFeatureCompareFeatureReader>()
-            .AddSingleton<FeatureCompare.V1.Readers.RoadNodeFeatureCompareFeatureReader>()
-            .AddSingleton<FeatureCompare.V1.Readers.RoadSegmentFeatureCompareFeatureReader>()
-            .AddSingleton<FeatureCompare.V1.Readers.RoadSegmentLaneFeatureCompareFeatureReader>()
-            .AddSingleton<FeatureCompare.V1.Readers.RoadSegmentWidthFeatureCompareFeatureReader>()
-            .AddSingleton<FeatureCompare.V1.Readers.RoadSegmentSurfaceFeatureCompareFeatureReader>()
-            .AddSingleton<FeatureCompare.V1.Readers.EuropeanRoadFeatureCompareFeatureReader>()
-            .AddSingleton<FeatureCompare.V1.Readers.NationalRoadFeatureCompareFeatureReader>()
-            .AddSingleton<FeatureCompare.V1.Readers.NumberedRoadFeatureCompareFeatureReader>()
-            .AddSingleton<FeatureCompare.V1.Readers.GradeSeparatedJunctionFeatureCompareFeatureReader>()
-
-            .AddSingleton<FeatureCompare.V1.Translators.TransactionZoneFeatureCompareTranslator>()
-            .AddSingleton<FeatureCompare.V1.Translators.RoadNodeFeatureCompareTranslator>()
-            .AddSingleton<FeatureCompare.V1.Translators.IRoadSegmentFeatureCompareStreetNameContextFactory, FeatureCompare.V1.Translators.RoadSegmentFeatureCompareStreetNameContextFactory>()
-            .AddSingleton<FeatureCompare.V1.Translators.RoadSegmentFeatureCompareTranslator>()
-            .AddSingleton<FeatureCompare.V1.Translators.RoadSegmentLaneFeatureCompareTranslator>()
-            .AddSingleton<FeatureCompare.V1.Translators.RoadSegmentWidthFeatureCompareTranslator>()
-            .AddSingleton<FeatureCompare.V1.Translators.RoadSegmentSurfaceFeatureCompareTranslator>()
-            .AddSingleton<FeatureCompare.V1.Translators.EuropeanRoadFeatureCompareTranslator>()
-            .AddSingleton<FeatureCompare.V1.Translators.NationalRoadFeatureCompareTranslator>()
-            .AddSingleton<FeatureCompare.V1.Translators.NumberedRoadFeatureCompareTranslator>()
-            .AddSingleton<FeatureCompare.V1.Translators.GradeSeparatedJunctionFeatureCompareTranslator>()
-
-            .AddSingleton<FeatureCompare.V1.Validation.TransactionZoneZipArchiveValidator>()
-            .AddSingleton<FeatureCompare.V1.Validation.RoadNodeZipArchiveValidator>()
-            .AddSingleton<FeatureCompare.V1.Validation.RoadSegmentZipArchiveValidator>()
-            .AddSingleton<FeatureCompare.V1.Validation.RoadSegmentLaneZipArchiveValidator>()
-            .AddSingleton<FeatureCompare.V1.Validation.RoadSegmentWidthZipArchiveValidator>()
-            .AddSingleton<FeatureCompare.V1.Validation.RoadSegmentSurfaceZipArchiveValidator>()
-            .AddSingleton<FeatureCompare.V1.Validation.EuropeanRoadZipArchiveValidator>()
-            .AddSingleton<FeatureCompare.V1.Validation.NationalRoadZipArchiveValidator>()
-            .AddSingleton<FeatureCompare.V1.Validation.NumberedRoadZipArchiveValidator>()
-            .AddSingleton<FeatureCompare.V1.Validation.GradeSeparatedJunctionZipArchiveValidator>()
-            .AddSingleton<FeatureCompare.V1.Validation.ZipArchiveBeforeFeatureCompareValidator>()
-
-            .AddSingleton<FeatureCompare.V1.ZipArchiveFeatureCompareTranslator>()
             ;
     }
 

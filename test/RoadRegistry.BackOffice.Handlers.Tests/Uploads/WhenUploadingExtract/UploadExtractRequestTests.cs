@@ -33,7 +33,7 @@ public class UploadExtractRequestTests: RoadNetworkTestBase
     public UploadExtractRequestTests(ITestOutputHelper testOutputHelper)
         : base(testOutputHelper)
     {
-        _transactionZoneZipArchiveReader = new(new(FileEncoding.UTF8), new(FileEncoding.UTF8));
+        _transactionZoneZipArchiveReader = new(new(FileEncoding.UTF8));
     }
 
     [Fact]
@@ -228,6 +228,54 @@ public class UploadExtractRequestTests: RoadNetworkTestBase
 
         // Assert
         await Assert.ThrowsAsync<ExtractRequestMarkedInformativeException>(() =>
+            sut.Handle(request, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(WellKnownZipArchiveWriterVersions.DomainV1_1)]
+    public async Task GivenDownloadWithObsoleteZipArchiveWriterVersion_ThenExtractZipArchiveWriterVersionNotSupportedException(string zipArchiveWriterVersion)
+    {
+        // Arrange
+        var downloadId = ObjectProvider.Create<DownloadId>();
+        var externalRequestId = ObjectProvider.Create<ExternalExtractRequestId>();
+        var requestId = ExtractRequestId.FromExternalRequestId(externalRequestId);
+
+        await using var editorContext = Container.Resolve<EditorContext>();
+        editorContext.ExtractDownloads.Add(new ExtractDownloadRecord
+        {
+            DownloadId = downloadId,
+            RequestId = requestId,
+            ExternalRequestId = externalRequestId,
+            IsInformative = false,
+            ZipArchiveWriterVersion = zipArchiveWriterVersion
+        });
+        await editorContext.SaveChangesAsync();
+
+        using var archiveStream = new ExtractV1ZipArchiveBuilder()
+            .WithChange((builder, _) =>
+            {
+                builder.TestData.TransactionZoneDbaseRecord.DOWNLOADID.Value = downloadId;
+            })
+            .BuildArchiveStream();
+
+        var request = new UploadExtractRequest(
+            new UploadExtractArchiveRequest("archive.zip", archiveStream, ContentType.Parse("binary/octet-stream")),
+            null);
+
+        // Act
+        var sut = new UploadExtractRequestHandler(
+            new RoadNetworkUploadsBlobClient(Mock.Of<IBlobClient>()),
+            _transactionZoneZipArchiveReader,
+            editorContext,
+            Mock.Of<IZipArchiveBeforeFeatureCompareValidatorFactory>(),
+            Mock.Of<IRoadNetworkCommandQueue>(),
+            Mock.Of<IBeforeFeatureCompareZipArchiveCleanerFactory>(),
+            Mock.Of<ILogger<UploadExtractRequestHandler>>()
+        );
+
+        // Assert
+        await Assert.ThrowsAsync<ExtractZipArchiveWriterVersionNotSupportedException>(() =>
             sut.Handle(request, CancellationToken.None));
     }
 

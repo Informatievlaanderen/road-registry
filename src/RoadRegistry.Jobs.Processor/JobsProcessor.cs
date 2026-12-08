@@ -163,6 +163,10 @@ namespace RoadRegistry.Jobs.Processor
                         {
                             throw ToDutchValidationException(ProblemCode.Upload.UploadNotAllowedForInformativeExtract, WellKnownProblemTranslators.Default);
                         }
+                        catch (ExtractZipArchiveWriterVersionNotSupportedException)
+                        {
+                            throw ToDutchValidationException(ProblemCode.Upload.UploadNotAllowedForObsoleteExtractVersion, WellKnownProblemTranslators.Default);
+                        }
                         catch (CanNotUploadRoadNetworkExtractChangesArchiveForSupersededDownloadException)
                         {
                             throw ToDutchValidationException(ProblemCode.Upload.CanNotUploadRoadNetworkExtractChangesArchiveForSupersededDownload, WellKnownProblemTranslators.Default);

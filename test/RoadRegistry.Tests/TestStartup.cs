@@ -25,11 +25,10 @@ using RoadRegistry.BackOffice.Abstractions;
 using RoadRegistry.BackOffice.Core;
 using RoadRegistry.BackOffice.Extensions;
 using RoadRegistry.BackOffice.FeatureCompare;
-using RoadRegistry.BackOffice.FeatureCompare.V1.Validation;
+using RoadRegistry.BackOffice.FeatureCompare.V2.Validation;
 using RoadRegistry.BackOffice.Framework;
 using RoadRegistry.BackOffice.Uploads;
 using RoadRegistry.BackOffice.ZipArchiveWriters.Cleaning;
-using RoadRegistry.BackOffice.ZipArchiveWriters.Cleaning.V1;
 using RoadRegistry.Infrastructure;
 using RoadRegistry.RoadNetwork.Schema;
 using ScopedRoadNetwork;
@@ -92,7 +91,6 @@ public abstract class TestStartup
                     .AddScoped(_ => new EventSourcedEntityMap())
                     .AddSingleton(ConfigureCommandHandlerDispatcher)
                     .AddSingleton(new RecyclableMemoryStreamManager())
-                    .AddSingleton(new ZipArchiveWriterOptions())
                     .AddSingleton(new ExtractDownloadsOptions())
                     .AddSingleton(new ExtractUploadsOptions())
                     .AddSingleton(FileEncoding.UTF8)

@@ -14,23 +14,22 @@ using RoadRegistry.Infrastructure;
 
 public class RoadSegmentsToZipArchiveWriter : IZipArchiveWriter<ProductContext>
 {
+    private const int RoadSegmentBatchSize = 10000;
+
     private readonly Encoding _encoding;
     private readonly string _entryFormat;
     private readonly RecyclableMemoryStreamManager _manager;
     private readonly IStreetNameCache _streetNameCache;
-    private readonly ZipArchiveWriterOptions _zipArchiveWriterOptions;
     private readonly ProductInwinningFilter _inwinningFilter;
 
     public RoadSegmentsToZipArchiveWriter(
         string entryFormat,
-        ZipArchiveWriterOptions zipArchiveWriterOptions,
         IStreetNameCache streetNameCache,
         RecyclableMemoryStreamManager manager,
         Encoding encoding,
         ProductInwinningFilter? inwinningFilter = null)
     {
         _entryFormat = entryFormat ?? throw new ArgumentNullException(nameof(entryFormat));
-        _zipArchiveWriterOptions = zipArchiveWriterOptions ?? throw new ArgumentNullException(nameof(zipArchiveWriterOptions));
         _streetNameCache = streetNameCache ?? throw new ArgumentNullException(nameof(streetNameCache));
         _manager = manager ?? throw new ArgumentNullException(nameof(manager));
         _encoding = encoding ?? throw new ArgumentNullException(nameof(encoding));
@@ -84,7 +83,7 @@ public class RoadSegmentsToZipArchiveWriter : IZipArchiveWriter<ProductContext>
                          .AsEnumerable()
                          .Where(x => !_inwinningFilter.ExcludesRoadSegment(x.Id))
                          .Select(x => x.DbaseRecord)
-                         .SplitIntoBatchesBySize(_zipArchiveWriterOptions.RoadSegmentBatchSize))
+                         .SplitIntoBatchesBySize(RoadSegmentBatchSize))
             {
                 var dbfRecords = batch
                     .Select(x =>
