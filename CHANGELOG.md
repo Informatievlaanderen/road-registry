@@ -1,3 +1,5 @@
+## [5.43.1](https://github.com/informatievlaanderen/road-registry/compare/v5.43.0...v5.43.1) (2026-12-08)
+
 # [5.43.0](https://github.com/informatievlaanderen/road-registry/compare/v5.42.0...v5.43.0) (2026-12-07)
 
 
