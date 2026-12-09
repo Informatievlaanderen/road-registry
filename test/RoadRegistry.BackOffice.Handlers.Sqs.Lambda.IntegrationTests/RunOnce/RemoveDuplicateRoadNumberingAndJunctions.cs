@@ -377,6 +377,9 @@ public class RemoveDuplicateRoadNumberingAndJunctions
 
     private static IServiceProvider BuildServiceProvider(IConfiguration configuration)
     {
+        // The dbase records are read in Windows-1252.
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+
         var services = new ServiceCollection()
             .AddSingleton(configuration)
             .AddLogging();
