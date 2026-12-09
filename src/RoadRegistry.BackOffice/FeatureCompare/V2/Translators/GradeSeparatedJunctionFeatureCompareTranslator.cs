@@ -106,6 +106,12 @@ public class GradeSeparatedJunctionFeatureCompareTranslator : FeatureCompareTran
                 continue;
             }
 
+            if (boWegsegmentFeature.FeatureType == FeatureType.Integration && onWegsegmentFeature.FeatureType == FeatureType.Integration)
+            {
+                // a junction between 2 integration road segments is not part of the extract, so it can not be compared
+                continue;
+            }
+
             var editedChangeFeature = changeFeature with
             {
                 Attributes = changeFeature.Attributes with

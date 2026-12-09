@@ -59,7 +59,7 @@ public abstract class RoadNumberingFeatureCompareTranslatorBase<TAttributes> : F
     {
         var processedRecords = new List<Record>();
 
-        var wegsegmentenAdd = context.RoadSegmentRecords.Where(x => x.RecordType == RecordType.Added).ToList();
+        var wegsegmentenAdd = GetRoadSegmentRecords(context).Where(x => x.RecordType == RecordType.Added).ToList();
         foreach (var wegsegment in wegsegmentenAdd)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -84,7 +84,7 @@ public abstract class RoadNumberingFeatureCompareTranslatorBase<TAttributes> : F
     {
         var processedRecords = new List<Record>();
 
-        var wegsegmentenDelete = context.RoadSegmentRecords.Where(x => x.RecordType == RecordType.Removed).ToList();
+        var wegsegmentenDelete = GetRoadSegmentRecords(context).Where(x => x.RecordType == RecordType.Removed).ToList();
         foreach (var wegsegment in wegsegmentenDelete)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -100,7 +100,7 @@ public abstract class RoadNumberingFeatureCompareTranslatorBase<TAttributes> : F
     {
         var processedRecords = new List<Record>();
 
-        var wegsegmentenIdentical = context.RoadSegmentRecords.Where(x => x.RecordType == RecordType.Identical).ToList();
+        var wegsegmentenIdentical = GetRoadSegmentRecords(context).Where(x => x.RecordType == RecordType.Identical).ToList();
         foreach (var wegsegment in wegsegmentenIdentical)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -115,7 +115,7 @@ public abstract class RoadNumberingFeatureCompareTranslatorBase<TAttributes> : F
     {
         var processedRecords = new List<Record>();
 
-        var wegsegmentenUpdate = context.RoadSegmentRecords.Where(x => x.RecordType == RecordType.Modified).ToList();
+        var wegsegmentenUpdate = GetRoadSegmentRecords(context).Where(x => x.RecordType == RecordType.Modified).ToList();
         foreach (var wegsegment in wegsegmentenUpdate)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -124,6 +124,13 @@ public abstract class RoadNumberingFeatureCompareTranslatorBase<TAttributes> : F
         }
 
         return processedRecords;
+    }
+
+    // Integration road segments are only handed out as context, their road numbering is not part of the extract.
+    // Treating them as identical road segments would register a new link on every upload that still mentions them.
+    private static IEnumerable<RoadSegmentFeatureCompareRecord> GetRoadSegmentRecords(ZipArchiveEntryFeatureCompareTranslateContext context)
+    {
+        return context.RoadSegmentRecords.Where(x => x.FeatureType != FeatureType.Integration);
     }
 
     private ZipArchiveProblems ValidateRoadSegmentIds(List<Feature<TAttributes>> changeFeatures, ZipArchiveProblems problems, ZipArchiveEntryFeatureCompareTranslateContext context, CancellationToken cancellationToken)
