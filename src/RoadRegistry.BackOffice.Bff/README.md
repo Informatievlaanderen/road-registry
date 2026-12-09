@@ -71,10 +71,31 @@ the API (RFC 8693), which the API then checks at ACM/IDM. It has only been run a
 
 ## Running it locally
 
+A stand-in for ACM/IDM is part of `docker-compose.yml`: an IdentityServer on `http://localhost:5050`, set up in
+`docker/identity-server`.
+
 ```
+docker compose up -d identity-server
 dotnet run --project src/RoadRegistry.BackOffice.Bff --environment development --urls http://localhost:10012
 ```
 
-`appsettings.development.json` points at the local identity provider and the local BackOffice API, and keeps the
-sessions in memory. The local identity provider has to know `http://localhost:10012/api/auth/callback` as a redirect
-address. In the portal, set `VUE_APP_FEATURETOGGLES_USEBFF=true` in `.env.development`.
+Then start the BackOffice API (port 10002) and the portal (port 1234) with `VUE_APP_FEATURETOGGLES_USEBFF=true` in
+`.env.development`, and log in with one of the users of `docker/identity-server/users.json`. The password is the
+user name.
+
+| User | |
+|---|---|
+| `admin` | role admin |
+| `editeerder` | role editeerder |
+| `inwinner` | role editeerder, target group EA |
+| `lezer` | role lezer |
+
+`appsettings.development.json` points at this identity provider and at the local BackOffice API, and keeps the
+sessions in memory: restarting the BFF logs everyone out.
+
+What differs from ACM/IDM:
+
+- Logging out ends at a page of the identity server instead of back in the portal. It only sends the browser back
+  when it gets the ID token of the user, which the BFF keeps to itself.
+- Access tokens last 5 minutes, so renewing them can be seen without waiting an hour.
+- Token exchange is not available.

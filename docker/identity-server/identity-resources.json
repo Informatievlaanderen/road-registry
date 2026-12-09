@@ -1,0 +1,16 @@
+[
+  {
+    "ClaimTypes": [
+      "vo_id",
+      "vo_doelgroepcode",
+      "vo_orgcode"
+    ],
+    "Name": "vo"
+  },
+  {
+    "ClaimTypes": [
+      "dv_wegenregister"
+    ],
+    "Name": "dv_wegenregister"
+  }
+]

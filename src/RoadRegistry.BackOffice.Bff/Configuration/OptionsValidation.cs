@@ -78,6 +78,11 @@ internal sealed class ApiTokenOptionsValidator : IValidateOptions<ApiTokenOption
         {
             case ApiTokenMode.RoadRegistryJwt:
                 Require.Value(errors, options.RoadRegistryJwt.SharedSigningKey, "ApiToken:RoadRegistryJwt:SharedSigningKey");
+                // HMAC-SHA256 takes a key of at least 256 bits. Said here at startup instead of at the first call of a user.
+                if (System.Text.Encoding.UTF8.GetByteCount(options.RoadRegistryJwt.SharedSigningKey ?? string.Empty) is > 0 and < 32)
+                {
+                    errors.Add("ApiToken:RoadRegistryJwt:SharedSigningKey must be at least 32 bytes long.");
+                }
                 Require.Value(errors, options.RoadRegistryJwt.Issuer, "ApiToken:RoadRegistryJwt:Issuer");
                 Require.Value(errors, options.RoadRegistryJwt.Audience, "ApiToken:RoadRegistryJwt:Audience");
                 if (options.RoadRegistryJwt.ExpiresInMinutes <= 0)
