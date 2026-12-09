@@ -31,8 +31,9 @@ using Xunit.Abstractions;
 /// - grade separated junctions: the same upper and lower road segment more than once.
 ///
 /// HOW. As V1 changes on the road network command queue, the way DeleteRoadSegmentsRequestHandler does: one
-/// ChangeRoadNetwork command per road segment or junction, so a rejection stays limited to that one. The command host
-/// handles them; this does not wait for that. A removal goes by the id of the link, so the link that is kept stays.
+/// ChangeRoadNetwork command with every removal, so the road network registers a single change; when one removal is
+/// rejected, none is applied. The command host handles it; this does not wait for that. A removal goes by the id of
+/// the link, so the link that is kept stays.
 ///
 /// ENVIRONMENT. Everything comes from appsettings.runonce.{environment}.json next to the test assembly (git ignores
 /// appsettings.*.json): ConnectionStrings:EditorProjections and ConnectionStrings:Events.
@@ -175,7 +176,7 @@ public class RemoveDuplicateRoadNumberingAndJunctions
     }
 
     [Fact]
-    public void BuildCommands_OneCommandPerRoadSegmentAndPerJunction()
+    public void BuildCommands_OneCommandWithEveryRemoval()
     {
         var commands = BuildCommands(
             [
@@ -194,21 +195,29 @@ public class RemoveDuplicateRoadNumberingAndJunctions
             out var skippedRoadSegmentIds);
 
         skippedRoadSegmentIds.Should().Equal(12);
-        commands.Should().HaveCount(3);
-        commands[0].Changes.Should().HaveCount(2);
-        commands[0].Changes[0].RemoveRoadSegmentFromNationalRoad.Should().BeEquivalentTo(new RemoveRoadSegmentFromNationalRoad
+        var changes = commands.Should().ContainSingle().Which.Changes;
+        changes.Should().HaveCount(5);
+        changes[0].RemoveRoadSegmentFromNationalRoad.Should().BeEquivalentTo(new RemoveRoadSegmentFromNationalRoad
         {
             AttributeId = 2,
             SegmentId = 10,
             Number = "N43",
             SegmentGeometryDrawMethod = RoadSegmentGeometryDrawMethod.Measured.ToString()
         });
-        commands[0].Changes[1].RemoveRoadSegmentFromNumberedRoad.AttributeId.Should().Be(4);
-        commands[1].Changes.Should().ContainSingle().Which.RemoveRoadSegmentFromEuropeanRoad.AttributeId.Should().Be(6);
-        commands[2].Changes.Select(x => x.RemoveGradeSeparatedJunction.Id).Should().Equal(21, 22);
+        changes[1].RemoveRoadSegmentFromNumberedRoad.AttributeId.Should().Be(4);
+        changes[2].RemoveRoadSegmentFromEuropeanRoad.AttributeId.Should().Be(6);
+        changes.Skip(3).Select(x => x.RemoveGradeSeparatedJunction.Id).Should().Equal(21, 22);
 
         var validator = new ChangeRoadNetworkValidator();
         commands.Should().OnlyContain(x => validator.Validate(x).IsValid);
+    }
+
+    [Fact]
+    public void BuildCommands_NothingToRemove_NoCommand()
+    {
+        var commands = BuildCommands([], new Dictionary<int, string>(), out _);
+
+        commands.Should().BeEmpty();
     }
 
     // Only the links of a road segment that has more than one of that kind, and only the junctions whose pair of road
@@ -274,14 +283,14 @@ public class RemoveDuplicateRoadNumberingAndJunctions
             .ToList();
     }
 
-    // The road numbering of one road segment goes in one command, a junction pair in a command of its own. A road
-    // segment the editor projection does not know has no geometry draw method to send along, so it is left alone.
+    // Every removal goes in one command, so the road network registers a single change. A road segment the editor
+    // projection does not know has no geometry draw method to send along, so it is left alone.
     private static IReadOnlyList<ChangeRoadNetwork> BuildCommands(
         IReadOnlyCollection<Removal> removals,
         IReadOnlyDictionary<int, string> drawMethods,
         out IReadOnlyList<int> skippedRoadSegmentIds)
     {
-        var commands = new List<ChangeRoadNetwork>();
+        var changes = new List<RequestedChange>();
         var skipped = new List<int>();
 
         foreach (var roadSegment in removals.Where(x => x.Kind != Kind.GradeSeparatedJunction).GroupBy(x => x.RoadSegmentId).OrderBy(x => x.Key))
@@ -292,7 +301,7 @@ public class RemoveDuplicateRoadNumberingAndJunctions
                 continue;
             }
 
-            commands.Add(BuildCommand(roadSegment.Select(x => x.Kind switch
+            changes.AddRange(roadSegment.Select(x => x.Kind switch
             {
                 Kind.NationalRoad => new RequestedChange
                 {
@@ -316,19 +325,21 @@ public class RemoveDuplicateRoadNumberingAndJunctions
                     }
                 },
                 _ => throw new InvalidOperationException($"Unexpected kind {x.Kind}")
-            })));
+            }));
         }
 
-        foreach (var junction in removals.Where(x => x.Kind == Kind.GradeSeparatedJunction).GroupBy(x => x.KeptId).OrderBy(x => x.Key))
-        {
-            commands.Add(BuildCommand(junction.Select(x => new RequestedChange
+        changes.AddRange(removals
+            .Where(x => x.Kind == Kind.GradeSeparatedJunction)
+            .OrderBy(x => x.Id)
+            .Select(x => new RequestedChange
             {
                 RemoveGradeSeparatedJunction = new RemoveGradeSeparatedJunction { Id = x.Id }
-            })));
-        }
+            }));
 
         skippedRoadSegmentIds = skipped;
-        return commands;
+        return changes.Count > 0
+            ? [BuildCommand(changes)]
+            : [];
     }
 
     private static ChangeRoadNetwork BuildCommand(IEnumerable<RequestedChange> changes)
