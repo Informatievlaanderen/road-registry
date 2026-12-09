@@ -15,6 +15,7 @@ using Microsoft.IO;
 using ChangeRoadNetworkValidator = RoadRegistry.BackOffice.Core.ChangeRoadNetworkValidator;
 using RoadRegistry.BackOffice.Extensions;
 using RoadRegistry.Extracts;
+using RoadRegistry.Extracts.Schema;
 using RoadRegistry.Extracts.Schemas.ExtractV1.RoadSegments;
 using RoadRegistry.Hosts.Infrastructure.Extensions;
 using Xunit.Abstractions;
@@ -30,13 +31,19 @@ using Xunit.Abstractions;
 ///   ordinal) more than once;
 /// - grade separated junctions: the same upper and lower road segment more than once.
 ///
+/// INWINNING. A road segment that takes part in an inwinning, completed or not, is left alone together with its road
+/// numbering, and so is a junction of which the upper or the lower road segment does: once taken in they belong to
+/// the V2 road network and a V1 change no longer applies to them. They come from the InwinningRoadSegments of the
+/// extracts database and are listed as skipped.
+///
 /// HOW. As V1 changes on the road network command queue, the way DeleteRoadSegmentsRequestHandler does: one
 /// ChangeRoadNetwork command with every removal, so the road network registers a single change; when one removal is
 /// rejected, none is applied. The command host handles it; this does not wait for that. A removal goes by the id of
 /// the link, so the link that is kept stays.
 ///
 /// ENVIRONMENT. Everything comes from appsettings.runonce.{environment}.json next to the test assembly (git ignores
-/// appsettings.*.json): ConnectionStrings:EditorProjections and ConnectionStrings:Events.
+/// appsettings.*.json): ConnectionStrings:EditorProjections, ConnectionStrings:Extracts and
+/// ConnectionStrings:Events.
 ///
 /// This WRITES when <c>dryRun</c> is false: the commands land on the configured command queue. Deploy the fix of
 /// GAWR-7899 first, otherwise the next upload brings the duplicates back. Run it on STG before PRD. Let the command
@@ -69,7 +76,15 @@ public class RemoveDuplicateRoadNumberingAndJunctions
         await using var editorContext = sp.GetRequiredService<Func<EditorContext>>()();
 
         var links = await ReadDuplicateCandidates(editorContext);
-        var removals = PlanRemovals(links);
+        var plannedRemovals = PlanRemovals(links);
+
+        var extractsContext = sp.GetRequiredService<ExtractsDbContext>();
+        var inwinningRoadSegmentIds = (await extractsContext.GetInwinningRoadSegmentIds(
+                plannedRemovals.SelectMany(RoadSegmentIdsOf).Distinct().Select(x => new RoadSegmentId(x)),
+                CancellationToken.None))
+            .Select(x => x.ToInt32())
+            .ToHashSet();
+        var (removals, inwinningRemovals) = ExcludeInwinning(plannedRemovals, inwinningRoadSegmentIds);
 
         var roadSegmentIds = removals
             .Where(x => x.Kind != Kind.GradeSeparatedJunction)
@@ -87,7 +102,13 @@ public class RemoveDuplicateRoadNumberingAndJunctions
             _outputHelper.WriteLine($"  {removal.Kind} {removal.Describe()}: remove {removal.Id}, keep {removal.KeptId}");
         }
 
+        foreach (var removal in inwinningRemovals)
+        {
+            _outputHelper.WriteLine($"  SKIPPED (inwinning) {removal.Kind} {removal.Describe()}: {removal.Id}");
+        }
+
         _outputHelper.WriteLine(string.Empty);
+        _outputHelper.WriteLine($"Records left alone because of an inwinning: {inwinningRemovals.Count}");
         _outputHelper.WriteLine($"Records to remove: {removals.Count}");
         foreach (var kind in Enum.GetValues<Kind>())
         {
@@ -184,6 +205,23 @@ public class RemoveDuplicateRoadNumberingAndJunctions
 
         removals.Should().ContainSingle().Which.Should().BeEquivalentTo(
             new Removal(Kind.GradeSeparatedJunction, 16567, 4752, 927808, "250369"));
+    }
+
+    [Fact]
+    public void ExcludeInwinning_LeavesInwinningRoadSegmentsAndTheirJunctionsAlone()
+    {
+        var national = new Removal(Kind.NationalRoad, 2, 1, 10, "N43");
+        var nationalInwinning = new Removal(Kind.NationalRoad, 4, 3, 11, "N43");
+        var junction = new Removal(Kind.GradeSeparatedJunction, 21, 20, 10, "12");
+        var junctionUpperInwinning = new Removal(Kind.GradeSeparatedJunction, 23, 22, 11, "12");
+        var junctionLowerInwinning = new Removal(Kind.GradeSeparatedJunction, 25, 24, 10, "11");
+
+        var (removals, inwinningRemovals) = ExcludeInwinning(
+            [national, nationalInwinning, junction, junctionUpperInwinning, junctionLowerInwinning],
+            new HashSet<int> { 11 });
+
+        removals.Should().Equal(national, junction);
+        inwinningRemovals.Should().Equal(nationalInwinning, junctionUpperInwinning, junctionLowerInwinning);
     }
 
     [Fact]
@@ -295,6 +333,25 @@ public class RemoveDuplicateRoadNumberingAndJunctions
             .ToList();
     }
 
+    // The road segments a removal touches: the one of the road numbering, or both of a junction.
+    private static IEnumerable<int> RoadSegmentIdsOf(Removal removal)
+    {
+        yield return removal.RoadSegmentId;
+
+        if (removal.Kind == Kind.GradeSeparatedJunction)
+        {
+            yield return int.Parse(removal.Number);
+        }
+    }
+
+    private static (IReadOnlyList<Removal> Removals, IReadOnlyList<Removal> InwinningRemovals) ExcludeInwinning(
+        IReadOnlyCollection<Removal> removals,
+        IReadOnlySet<int> inwinningRoadSegmentIds)
+    {
+        var inwinning = removals.ToLookup(x => RoadSegmentIdsOf(x).Any(inwinningRoadSegmentIds.Contains));
+        return (inwinning[false].ToList(), inwinning[true].ToList());
+    }
+
     // Every removal goes in one command, so the road network registers a single change. A road segment the editor
     // projection does not know has no geometry draw method to send along, so it is left alone.
     private static IReadOnlyList<ChangeRoadNetwork> BuildCommands(
@@ -375,6 +432,7 @@ public class RemoveDuplicateRoadNumberingAndJunctions
     {
         _outputHelper.WriteLine($"Environment: {environment}{(dryRun ? " (dry run)" : string.Empty)}");
         _outputHelper.WriteLine($"  Editor projection: {DescribeSqlServer(configuration.GetConnectionString(WellKnownConnectionNames.EditorProjections))}");
+        _outputHelper.WriteLine($"  Extracts (inwinning): {DescribeSqlServer(configuration.GetConnectionString(WellKnownConnectionNames.Extracts))}");
         _outputHelper.WriteLine($"  Events (command queue): {DescribeSqlServer(configuration.GetConnectionString(WellKnownConnectionNames.Events))}");
         _outputHelper.WriteLine(string.Empty);
     }
@@ -409,6 +467,7 @@ public class RemoveDuplicateRoadNumberingAndJunctions
 
         services
             .AddEditorContext()
+            .AddExtractsDbContext(QueryTrackingBehavior.NoTracking)
             .AddStreamStore()
             .AddSingleton(new ApplicationMetadata(RoadRegistryApplication.BackOffice))
             .AddRoadNetworkCommandQueue();
