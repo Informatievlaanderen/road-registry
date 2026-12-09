@@ -55,4 +55,23 @@ public class EuropeanRoadScenarios : FeatureCompareTranslatorScenariosBase
         var ex = await Assert.ThrowsAsync<ZipArchiveValidationException>(() => TranslateReturnsExpectedResult(zipArchive, expected));
         Assert.Contains(ex.Problems, x => x.Reason == nameof(DbaseFileProblems.RoadSegmentIdOutOfRange));
     }
+
+    [Fact]
+    public async Task RecordForIntegrationRoadSegmentShouldBeIgnored()
+    {
+        var (zipArchive, expected) = new ExtractV1ZipArchiveBuilder()
+            .WithChange((builder, context) =>
+            {
+                var integrationRoadSegment = context.Integration.DataSet.RoadSegmentDbaseRecords.First();
+
+                // the extract never holds road numbering of an integration road segment,
+                // so without ignoring it this record would be registered again on every upload
+                var record = builder.CreateRoadSegmentEuropeanRoadDbaseRecord();
+                record.WS_OIDN.Value = integrationRoadSegment.WS_OIDN.Value;
+                builder.DataSet.EuropeanRoadDbaseRecords.Add(record);
+            })
+            .BuildWithResult(_ => TranslatedChanges.Empty);
+
+        await TranslateReturnsExpectedResult(zipArchive, expected);
+    }
 }

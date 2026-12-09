@@ -1,5 +1,6 @@
 namespace RoadRegistry.BackOffice.ZipArchiveWriters.Tests.BackOffice.FeatureCompare.V2.Scenarios;
 
+using AutoFixture;
 using Be.Vlaanderen.Basisregisters.Shaperon;
 using Microsoft.Extensions.Logging;
 using NetTopologySuite.Geometries;
@@ -7,6 +8,7 @@ using RoadRegistry.BackOffice.Exceptions;
 using RoadRegistry.BackOffice.FeatureCompare.V2;
 using RoadRegistry.BackOffice.Uploads;
 using RoadRegistry.Extensions;
+using RoadRegistry.Extracts.Schemas.ExtractV1.RoadSegments;
 using RoadRegistry.Extracts.Uploads;
 using RoadRegistry.Tests.BackOffice;
 using RoadRegistry.Tests.BackOffice.Extracts.V1;
@@ -339,6 +341,31 @@ public class GradeSeparatedJunctionScenarios : FeatureCompareTranslatorScenarios
                         )
                     );
             });
+
+        await TranslateReturnsExpectedResult(zipArchive, expected);
+    }
+
+    [Fact]
+    public async Task RecordBetweenIntegrationRoadSegmentsShouldBeIgnored()
+    {
+        var (zipArchive, expected) = new ExtractV1ZipArchiveBuilder()
+            .WithIntegration((builder, context) =>
+            {
+                builder.DataSet.RoadSegmentDbaseRecords.Add(context.Fixture.Create<RoadSegmentDbaseRecord>());
+                builder.DataSet.RoadSegmentShapeRecords.Add(context.Fixture.Create<RoadSegmentShapeRecord>());
+            })
+            .WithChange((builder, context) =>
+            {
+                var integrationRoadSegments = context.Integration.DataSet.RoadSegmentDbaseRecords;
+
+                // the extract never holds a junction between 2 integration road segments,
+                // so without ignoring it this record would be registered again on every upload
+                var record = builder.CreateGradeSeparatedJunctionDbaseRecord();
+                record.BO_WS_OIDN.Value = integrationRoadSegments[0].WS_OIDN.Value;
+                record.ON_WS_OIDN.Value = integrationRoadSegments[1].WS_OIDN.Value;
+                builder.DataSet.GradeSeparatedJunctionDbaseRecords.Add(record);
+            })
+            .BuildWithResult(_ => TranslatedChanges.Empty);
 
         await TranslateReturnsExpectedResult(zipArchive, expected);
     }
