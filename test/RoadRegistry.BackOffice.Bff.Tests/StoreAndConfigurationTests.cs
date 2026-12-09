@@ -226,6 +226,7 @@ public class ConfigurationTests
     [InlineData("IdentityProvider:Scopes:0", "profile", "openid")]
     [InlineData("Session:LifetimeInMinutes", "0", "Session:LifetimeInMinutes")]
     [InlineData("ApiToken:RoadRegistryJwt:SharedSigningKey", "", "ApiToken:RoadRegistryJwt:SharedSigningKey")]
+    [InlineData("ApiToken:RoadRegistryJwt:SharedSigningKey", "too-short-for-hs256", "at least 32 bytes")]
     [InlineData("ApiToken:RoadRegistryJwt:ExpiresInMinutes", "0", "ApiToken:RoadRegistryJwt:ExpiresInMinutes")]
     [InlineData("ApiToken:Mode", "TokenExchange", "ApiToken:TokenExchange")]
     [InlineData("Proxy:ApiBaseUrl", "", "Proxy:ApiBaseUrl")]

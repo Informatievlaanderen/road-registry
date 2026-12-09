@@ -1,0 +1,150 @@
+[
+  {
+    "Username": "admin",
+    "SubjectId": "admin",
+    "Claims": [
+      {
+        "ValueType": "string",
+        "Type": "given_name",
+        "Value": "Adam"
+      },
+      {
+        "ValueType": "string",
+        "Type": "family_name",
+        "Value": "Beheerder"
+      },
+      {
+        "ValueType": "string",
+        "Type": "vo_id",
+        "Value": "00000000-0000-0000-0000-000000000001"
+      },
+      {
+        "ValueType": "string",
+        "Type": "vo_doelgroepcode",
+        "Value": "GID"
+      },
+      {
+        "ValueType": "string",
+        "Type": "vo_orgcode",
+        "Value": "OVO002949"
+      },
+      {
+        "ValueType": "string",
+        "Type": "dv_wegenregister",
+        "Value": "DVWegenregister-admin:OVO002949"
+      }
+    ],
+    "Password": "admin"
+  },
+  {
+    "Username": "editeerder",
+    "SubjectId": "editeerder",
+    "Claims": [
+      {
+        "ValueType": "string",
+        "Type": "given_name",
+        "Value": "Rita"
+      },
+      {
+        "ValueType": "string",
+        "Type": "family_name",
+        "Value": "Wegbeheer"
+      },
+      {
+        "ValueType": "string",
+        "Type": "vo_id",
+        "Value": "00000000-0000-0000-0000-000000000002"
+      },
+      {
+        "ValueType": "string",
+        "Type": "vo_doelgroepcode",
+        "Value": "GID"
+      },
+      {
+        "ValueType": "string",
+        "Type": "vo_orgcode",
+        "Value": "OVO002949"
+      },
+      {
+        "ValueType": "string",
+        "Type": "dv_wegenregister",
+        "Value": "DVWegenregister-editeerder:OVO002949"
+      }
+    ],
+    "Password": "editeerder"
+  },
+  {
+    "Username": "inwinner",
+    "SubjectId": "inwinner",
+    "Claims": [
+      {
+        "ValueType": "string",
+        "Type": "given_name",
+        "Value": "Ine"
+      },
+      {
+        "ValueType": "string",
+        "Type": "family_name",
+        "Value": "Inwinner"
+      },
+      {
+        "ValueType": "string",
+        "Type": "vo_id",
+        "Value": "00000000-0000-0000-0000-000000000003"
+      },
+      {
+        "ValueType": "string",
+        "Type": "vo_doelgroepcode",
+        "Value": "EA"
+      },
+      {
+        "ValueType": "string",
+        "Type": "vo_orgcode",
+        "Value": "0123456789"
+      },
+      {
+        "ValueType": "string",
+        "Type": "dv_wegenregister",
+        "Value": "DVWegenregister-editeerder:0123456789"
+      }
+    ],
+    "Password": "inwinner"
+  },
+  {
+    "Username": "lezer",
+    "SubjectId": "lezer",
+    "Claims": [
+      {
+        "ValueType": "string",
+        "Type": "given_name",
+        "Value": "Leo"
+      },
+      {
+        "ValueType": "string",
+        "Type": "family_name",
+        "Value": "Lezer"
+      },
+      {
+        "ValueType": "string",
+        "Type": "vo_id",
+        "Value": "00000000-0000-0000-0000-000000000004"
+      },
+      {
+        "ValueType": "string",
+        "Type": "vo_doelgroepcode",
+        "Value": "GID"
+      },
+      {
+        "ValueType": "string",
+        "Type": "vo_orgcode",
+        "Value": "OVO002949"
+      },
+      {
+        "ValueType": "string",
+        "Type": "dv_wegenregister",
+        "Value": "DVWegenregister-lezer:OVO002949"
+      }
+    ],
+    "Password": "lezer"
+  }
+]

@@ -60,6 +60,24 @@ services:
     ports:
       - 9100:9000
 
+  # A stand-in for ACM/IDM, to log in through the BFF locally. Users and passwords are in docker/identity-server/users.json.
+  identity-server:
+    image: ghcr.io/soluto/oidc-server-mock:0.12.1
+    container_name: road-identity-server
+    ports:
+      - 5050:8080
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      CLIENTS_CONFIGURATION_PATH: /config/clients.json
+      USERS_CONFIGURATION_PATH: /config/users.json
+      IDENTITY_RESOURCES_PATH: /config/identity-resources.json
+      SERVER_OPTIONS_INLINE: |
+        {
+          "Authentication": { "CookieSameSiteMode": "Lax", "CheckSessionCookieSameSiteMode": "Lax" }
+        }
+    volumes:
+      - ./docker/identity-server:/config:ro
+
 volumes:
   road-mssql-data:
     name: road-mssql-data

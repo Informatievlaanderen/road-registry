@@ -60,6 +60,8 @@ internal static class AuthenticationSetup
     {
         options.SignInScheme = BffAuthenticationDefaults.SessionScheme;
         options.Authority = identityProvider.Authority;
+        // Plain http only for an identity provider on this machine itself: the stand-in for ACM/IDM in local development.
+        options.RequireHttpsMetadata = !(Uri.TryCreate(identityProvider.Authority, UriKind.Absolute, out var authority) && authority.IsLoopback);
         if (!string.IsNullOrWhiteSpace(identityProvider.MetadataAddress))
         {
             options.MetadataAddress = identityProvider.MetadataAddress;
