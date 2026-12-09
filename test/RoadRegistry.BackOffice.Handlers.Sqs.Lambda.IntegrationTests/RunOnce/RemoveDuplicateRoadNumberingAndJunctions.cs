@@ -136,6 +136,17 @@ public class RemoveDuplicateRoadNumberingAndJunctions
     }
 
     [Fact]
+    public void PlanRemovals_NumberWithLowerCaseLetter_KeepsTheNumberAsStored()
+    {
+        var removals = PlanRemovals([
+            NewLink(Kind.NationalRoad, 81809, 778445, "N16a"),
+            NewLink(Kind.NationalRoad, 161827, 778445, "N16a")
+        ]);
+
+        removals.Should().ContainSingle().Which.Number.Should().Be("N16a");
+    }
+
+    [Fact]
     public void PlanRemovals_DifferentNumberOrRoadSegmentOrKind_RemovesNothing()
     {
         var removals = PlanRemovals([
@@ -268,7 +279,8 @@ public class RemoveDuplicateRoadNumberingAndJunctions
     private static IReadOnlyList<Removal> PlanRemovals(IReadOnlyCollection<Link> links)
     {
         return links
-            .GroupBy(x => (x.Kind, x.RoadSegmentId, Number: (x.Number ?? string.Empty).Trim().ToUpperInvariant(), x.Discriminator))
+            // The number as it is stored: the road network compares it case sensitive (N16a), so it is sent as is.
+            .GroupBy(x => (x.Kind, x.RoadSegmentId, Number: (x.Number ?? string.Empty).Trim(), x.Discriminator))
             .Where(x => x.Count() > 1)
             .SelectMany(group =>
             {
