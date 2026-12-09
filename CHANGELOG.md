@@ -1,3 +1,10 @@
+## [5.39.9](https://github.com/informatievlaanderen/road-registry/compare/v5.39.8...v5.39.9) (2026-12-09)
+
+
+### Bug Fixes
+
+* **domain-v1:** ignore integration road segments in road numbering and junction feature compare ([2b4ec08](https://github.com/informatievlaanderen/road-registry/commit/2b4ec08afe2a7a93cd58588622924790054f33b3))
+
 ## [5.39.8](https://github.com/informatievlaanderen/road-registry/compare/v5.39.7...v5.39.8) (2026-12-07)
 
 
