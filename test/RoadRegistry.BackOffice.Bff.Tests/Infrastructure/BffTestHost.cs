@@ -69,12 +69,12 @@ public sealed class BffTestHost : IAsyncDisposable
         ["ApiToken:RoadRegistryJwt:Issuer"] = JwtIssuer,
         ["ApiToken:RoadRegistryJwt:Audience"] = JwtAudience,
         ["ApiToken:RoadRegistryJwt:ExpiresInMinutes"] = "30",
-        ["Proxy:ApiBaseUrl"] = FakeApi.BaseUrl,
-        ["Proxy:ApiKey"] = ApiKey,
-        ["Proxy:AllowedPathPrefixes:0"] = "/v2/wegen",
-        ["Proxy:AllowedPathPrefixes:1"] = "/v3/wegen",
-        ["Proxy:AllowedPathPrefixes:2"] = "/v2/gemeenten",
-        ["Proxy:AllowedPathPrefixes:3"] = "/v2/tickets"
+        ["PublicApi:BaseUrl"] = FakeApi.BaseUrl,
+        ["PublicApi:ApiKey"] = ApiKey,
+        ["PublicApi:AllowedPathPrefixes:0"] = "/v2/wegen",
+        ["PublicApi:AllowedPathPrefixes:1"] = "/v3/wegen",
+        ["PublicApi:AllowedPathPrefixes:2"] = "/v2/gemeenten",
+        ["PublicApi:AllowedPathPrefixes:3"] = "/v2/tickets"
     };
 
     public const string ApiKey = "the-api-key-of-the-bff";

@@ -147,12 +147,12 @@ public sealed class TokenExchangeOptions
     public string? Scope { get; set; }
 }
 
-public sealed class ProxyOptions
+public sealed class PublicApiOptions
 {
-    public const string ConfigurationKey = "Proxy";
+    public const string ConfigurationKey = "PublicApi";
 
     /// <summary>Where the calls of the portal are sent on to, e.g. <c>https://api.basisregisters.vlaanderen.be</c>.</summary>
-    public string ApiBaseUrl { get; set; } = string.Empty;
+    public string BaseUrl { get; set; } = string.Empty;
 
     /// <summary>
     /// The API key the BFF itself has at the public API, sent along with every call as <c>x-api-key</c>. All traffic of

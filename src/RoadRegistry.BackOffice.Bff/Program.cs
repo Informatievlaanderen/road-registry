@@ -47,7 +47,7 @@ public class Program
         });
         builder.Services
             .AddOptions<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>()
-            .Configure<IOptions<ProxyOptions>>((kestrel, proxy) =>
+            .Configure<IOptions<PublicApiOptions>>((kestrel, proxy) =>
                 // An extract can be requested with shape files attached, which go through the BFF to the API.
                 kestrel.Limits.MaxRequestBodySize = proxy.Value.MaxRequestBodySizeInBytes);
 

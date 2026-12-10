@@ -66,7 +66,7 @@ internal static class ApiProxy
         IHttpForwarder forwarder,
         ApiProxyHttpClient httpClient,
         ISessionTokenService tokenService,
-        IOptions<ProxyOptions> proxyOptions,
+        IOptions<PublicApiOptions> proxyOptions,
         ILoggerFactory loggerFactory)
     {
         var options = proxyOptions.Value;
@@ -108,13 +108,13 @@ internal static class ApiProxy
         httpContext.Items[ApiKeyKey] = options.ApiKey;
         await forwarder.SendAsync(
             httpContext,
-            options.ApiBaseUrl.TrimEnd('/'),
+            options.BaseUrl.TrimEnd('/'),
             httpClient.Invoker,
             ForwarderRequestConfig.Empty,
             ApiTransformer.Instance);
     }
 
-    internal static bool IsAllowed(PathString path, ProxyOptions options)
+    internal static bool IsAllowed(PathString path, PublicApiOptions options)
     {
         var value = path.Value;
         if (string.IsNullOrEmpty(value))

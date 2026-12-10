@@ -16,7 +16,7 @@ browser  ->  BFF  ->  public API  ->  BackOffice API
 | `POST /api/auth/logout` | Ends the session. Answers with `logoutUrl`, where the portal sends the browser to log out of ACM/IDM too. |
 | `GET /api/me` | The claims of the logged in user, or 401. |
 | `GET /health` | For the load balancer. |
-| anything in `Proxy:AllowedPathPrefixes` | Sent on to the API with the token of the user added. Anything else is a 404. |
+| anything in `PublicApi:AllowedPathPrefixes` | Sent on to the API with the token of the user added. Anything else is a 404. |
 
 Every call except the login, the callback and the health check must carry an `X-Requested-With` header, and an
 `Origin` - when the browser sends one - that is the portal.
@@ -51,8 +51,8 @@ The BFF refuses to start when a required setting is missing and says which one.
 | `ApiToken:RoadRegistryJwt:Issuer`, `:Audience` | with RoadRegistryJwt | The same values as `OpenIdConnectOptions:JwtIssuer` and `:JwtAudience` of the BackOffice API. |
 | `ApiToken:RoadRegistryJwt:ExpiresInMinutes` | with RoadRegistryJwt | |
 | `ApiToken:TokenExchange:Audience` or `:Resource` | with TokenExchange | Exactly one of both: the client id or the registered address of the API at ACM/IDM. |
-| `Proxy:ApiBaseUrl` | yes | The public API, e.g. `https://api.basisregisters.vlaanderen.be`. |
-| `Proxy:ApiKey` | on every environment | Secret. The API key of the BFF at the public API, sent as `x-api-key` with every call. Without it all users of the portal together share the rate limit for anonymous callers (429). One key per environment. |
+| `PublicApi:BaseUrl` | yes | The public API, e.g. `https://api.basisregisters.vlaanderen.be`. |
+| `PublicApi:ApiKey` | on every environment | Secret. The API key of the BFF at the public API, sent as `x-api-key` with every call. Without it all users of the portal together share the rate limit for anonymous callers (429). One key per environment. |
 
 ### The DynamoDB table
 

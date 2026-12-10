@@ -109,28 +109,28 @@ internal sealed class ApiTokenOptionsValidator : IValidateOptions<ApiTokenOption
     }
 }
 
-internal sealed class ProxyOptionsValidator : IValidateOptions<ProxyOptions>
+internal sealed class PublicApiOptionsValidator : IValidateOptions<PublicApiOptions>
 {
-    public ValidateOptionsResult Validate(string? name, ProxyOptions options)
+    public ValidateOptionsResult Validate(string? name, PublicApiOptions options)
     {
         var errors = new List<string>();
-        Require.AbsoluteUrl(errors, options.ApiBaseUrl, "Proxy:ApiBaseUrl");
+        Require.AbsoluteUrl(errors, options.BaseUrl, "PublicApi:BaseUrl");
         if (options.AllowedPathPrefixes.Length == 0)
         {
-            errors.Add("Proxy:AllowedPathPrefixes must contain at least one path.");
+            errors.Add("PublicApi:AllowedPathPrefixes must contain at least one path.");
         }
 
         foreach (var prefix in options.AllowedPathPrefixes)
         {
             if (string.IsNullOrWhiteSpace(prefix) || !prefix.StartsWith('/') || prefix.Length < 2 || prefix.EndsWith('/'))
             {
-                errors.Add($"Proxy:AllowedPathPrefixes '{prefix}' must start with '/', name at least one segment and not end with '/'.");
+                errors.Add($"PublicApi:AllowedPathPrefixes '{prefix}' must start with '/', name at least one segment and not end with '/'.");
             }
         }
 
         if (options.MaxRequestBodySizeInBytes <= 0)
         {
-            errors.Add("Proxy:MaxRequestBodySizeInBytes must be greater than 0.");
+            errors.Add("PublicApi:MaxRequestBodySizeInBytes must be greater than 0.");
         }
 
         return Require.Result(errors);

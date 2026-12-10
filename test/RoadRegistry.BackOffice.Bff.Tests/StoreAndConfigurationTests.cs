@@ -229,9 +229,9 @@ public class ConfigurationTests
     [InlineData("ApiToken:RoadRegistryJwt:SharedSigningKey", "too-short-for-hs256", "at least 32 bytes")]
     [InlineData("ApiToken:RoadRegistryJwt:ExpiresInMinutes", "0", "ApiToken:RoadRegistryJwt:ExpiresInMinutes")]
     [InlineData("ApiToken:Mode", "TokenExchange", "ApiToken:TokenExchange")]
-    [InlineData("Proxy:ApiBaseUrl", "", "Proxy:ApiBaseUrl")]
-    [InlineData("Proxy:AllowedPathPrefixes:0", "v2/wegen", "Proxy:AllowedPathPrefixes")]
-    [InlineData("Proxy:AllowedPathPrefixes:0", "/", "Proxy:AllowedPathPrefixes")]
+    [InlineData("PublicApi:BaseUrl", "", "PublicApi:BaseUrl")]
+    [InlineData("PublicApi:AllowedPathPrefixes:0", "v2/wegen", "PublicApi:AllowedPathPrefixes")]
+    [InlineData("PublicApi:AllowedPathPrefixes:0", "/", "PublicApi:AllowedPathPrefixes")]
     [InlineData("Bff:PublicBaseUrl", "bff.test", "Bff:PublicBaseUrl")]
     public async Task ASettingThatIsMissingOrWrong_StopsTheBffAtStartup_NamingTheSetting(string key, string value, string expectedInMessage)
     {

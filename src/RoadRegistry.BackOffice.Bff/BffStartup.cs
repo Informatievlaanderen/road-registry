@@ -30,7 +30,7 @@ public static class BffStartup
         AddOptions<IdentityProviderOptions, IdentityProviderOptionsValidator>(services, configuration, IdentityProviderOptions.ConfigurationKey);
         AddOptions<BffSessionOptions, SessionOptionsValidator>(services, configuration, BffSessionOptions.ConfigurationKey);
         AddOptions<ApiTokenOptions, ApiTokenOptionsValidator>(services, configuration, ApiTokenOptions.ConfigurationKey);
-        AddOptions<ProxyOptions, ProxyOptionsValidator>(services, configuration, ProxyOptions.ConfigurationKey);
+        AddOptions<PublicApiOptions, PublicApiOptionsValidator>(services, configuration, PublicApiOptions.ConfigurationKey);
 
         services.TryAddSingleton(TimeProvider.System);
 
