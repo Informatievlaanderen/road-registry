@@ -75,6 +75,10 @@ public class NationalRoadScenarios : FeatureCompareTranslatorScenariosBase
         var ex = await Assert.ThrowsAsync<ZipArchiveValidationException>(() => TranslateReturnsExpectedResult(zipArchive, expected));
         var problem = Assert.Single(ex.Problems);
         Assert.Equal(nameof(DbaseFileProblems.RoadSegmentIsIntegration), problem.Reason);
-        Assert.Contains("Integratiedata kan niet gewijzigd worden.", FileProblemTranslator.DomainV1.Translate(problem.Translate()).Message);
+
+        var integrationRoadSegmentId = problem.GetParameterValue("Actual");
+        var message = FileProblemTranslator.DomainV1.Translate(problem.Translate()).Message;
+        Assert.StartsWith($"De dbase record {problem.GetParameterValue("RecordNumber")} met WS_OIDN {integrationRoadSegmentId} verwijst naar wegsegment {integrationRoadSegmentId} uit de integratiedata", message);
+        Assert.EndsWith("Integratiedata kan niet gewijzigd worden.", message);
     }
 }

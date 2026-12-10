@@ -140,21 +140,17 @@ public abstract class RoadNumberingFeatureCompareTranslatorBase<TAttributes> : F
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            var recordContext = _fileName
+                .AtDbaseRecord(FeatureType.Change, changeFeature.RecordNumber)
+                .WithIdentifier(nameof(RoadSegmentNationalRoadAttributeDbaseRecord.WS_OIDN), changeFeature.Attributes.RoadSegmentId);
+
             var wegsegmentFeature = context.FindNotRemovedRoadSegmentByOriginalId(changeFeature.Attributes.RoadSegmentId);
             if (wegsegmentFeature is null)
             {
-                var recordContext = _fileName
-                    .AtDbaseRecord(FeatureType.Change, changeFeature.RecordNumber)
-                    .WithIdentifier(nameof(RoadSegmentNationalRoadAttributeDbaseRecord.WS_OIDN), changeFeature.Attributes.Id);
-
                 problems += recordContext.RoadSegmentIdOutOfRange(changeFeature.Attributes.RoadSegmentId);
             }
             else if (wegsegmentFeature.FeatureType == FeatureType.Integration)
             {
-                var recordContext = _fileName
-                    .AtDbaseRecord(FeatureType.Change, changeFeature.RecordNumber)
-                    .WithIdentifier(nameof(RoadSegmentNationalRoadAttributeDbaseRecord.WS_OIDN), changeFeature.Attributes.Id);
-
                 problems += recordContext.RoadSegmentIsIntegration(changeFeature.Attributes.RoadSegmentId);
             }
         }
