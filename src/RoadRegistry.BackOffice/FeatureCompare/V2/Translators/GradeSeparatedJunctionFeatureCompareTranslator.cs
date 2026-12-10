@@ -108,7 +108,10 @@ public class GradeSeparatedJunctionFeatureCompareTranslator : FeatureCompareTran
 
             if (boWegsegmentFeature.FeatureType == FeatureType.Integration && onWegsegmentFeature.FeatureType == FeatureType.Integration)
             {
-                // a junction between 2 integration road segments is not part of the extract, so it can not be compared
+                // a junction between 2 integration road segments is not part of the extract, so it can not be changed
+                problems += recordContext.GradeSeparatedJunctionRoadSegmentsAreIntegration(
+                    changeFeature.Attributes.UpperRoadSegmentId,
+                    changeFeature.Attributes.LowerRoadSegmentId);
                 continue;
             }
 
