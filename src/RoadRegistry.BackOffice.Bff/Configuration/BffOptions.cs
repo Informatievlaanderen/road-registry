@@ -49,6 +49,30 @@ public sealed class IdentityProviderOptions
 
     /// <summary>Where ACM/IDM sends the user after logging out. Leave empty for the root of the portal.</summary>
     public string? PostLogoutRedirectUri { get; set; }
+
+    public IdentityProviderRetryOptions Retry { get; set; } = new();
+}
+
+/// <summary>Trying a call to ACM/IDM again.</summary>
+public sealed class IdentityProviderRetryOptions
+{
+    /// <summary>How many times a call is sent again when ACM/IDM answers 429 (too many requests). 0 switches it off.</summary>
+    public int MaxRetries { get; set; } = 3;
+
+    /// <summary>The wait before the first retry when ACM/IDM names none itself (Retry-After). It doubles with every retry.</summary>
+    public int BaseDelayInMilliseconds { get; set; } = 500;
+
+    /// <summary>The longest wait before a retry, also when ACM/IDM asks for more.</summary>
+    public int MaxDelayInMilliseconds { get; set; } = 5000;
+
+    /// <summary>
+    /// How many times withdrawing a token at logout is tried again when it fails for another reason than ACM/IDM
+    /// refusing it. The session at the BFF is gone by then, whatever comes of it.
+    /// </summary>
+    public int MaxRevocationRetries { get; set; } = 2;
+
+    public TimeSpan BaseDelay => TimeSpan.FromMilliseconds(BaseDelayInMilliseconds);
+    public TimeSpan MaxDelay => TimeSpan.FromMilliseconds(MaxDelayInMilliseconds);
 }
 
 public enum SessionStoreType

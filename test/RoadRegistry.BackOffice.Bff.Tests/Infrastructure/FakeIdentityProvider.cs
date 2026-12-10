@@ -50,6 +50,18 @@ public sealed class FakeIdentityProvider : HttpMessageHandler
     /// <summary>How long the token endpoint takes to answer a renewal, to let calls pile up behind it.</summary>
     public TimeSpan RefreshDelay { get; set; } = TimeSpan.Zero;
 
+    /// <summary>How many of the next calls, whatever they are for, get a 429 for an answer.</summary>
+    public int TooManyRequestsCount;
+
+    /// <summary>The Retry-After header of those 429 answers, if any.</summary>
+    public string? RetryAfter { get; set; }
+
+    /// <summary>How many of the next calls to withdraw a token get a 503 for an answer.</summary>
+    public int RevocationFailureCount;
+
+    /// <summary>Every call, in order: the 429 answers included.</summary>
+    public ConcurrentQueue<string> Calls { get; } = new();
+
     public ConcurrentQueue<IReadOnlyDictionary<string, string>> TokenRequests { get; } = new();
     public ConcurrentQueue<IReadOnlyDictionary<string, string>> RevocationRequests { get; } = new();
 
@@ -83,6 +95,18 @@ public sealed class FakeIdentityProvider : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath;
+        Calls.Enqueue(path);
+        if (Interlocked.Decrement(ref TooManyRequestsCount) >= 0)
+        {
+            var tooManyRequests = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            if (RetryAfter is not null)
+            {
+                tooManyRequests.Headers.TryAddWithoutValidation("Retry-After", RetryAfter);
+            }
+
+            return tooManyRequests;
+        }
+
         if (request.Method == HttpMethod.Get && path == "/op/.well-known/openid-configuration")
         {
             return Json(HttpStatusCode.OK, Discovery());
@@ -103,6 +127,11 @@ public sealed class FakeIdentityProvider : HttpMessageHandler
 
         if (request.Method == HttpMethod.Post && path == "/op/v1/revoke")
         {
+            if (Interlocked.Decrement(ref RevocationFailureCount) >= 0)
+            {
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            }
+
             RevocationRequests.Enqueue(await ReadFormAsync(request, cancellationToken));
             return new HttpResponseMessage(HttpStatusCode.OK);
         }

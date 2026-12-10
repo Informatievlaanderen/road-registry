@@ -60,6 +60,8 @@ public sealed class BffTestHost : IAsyncDisposable
         ["IdentityProvider:Scopes:2"] = "vo",
         ["IdentityProvider:Scopes:3"] = "dv_wegenregister",
         ["IdentityProvider:Scopes:4"] = "offline_access",
+        // No waiting in tests.
+        ["IdentityProvider:Retry:BaseDelayInMilliseconds"] = "1",
         ["Session:Store"] = "InMemory",
         ["Session:LifetimeInMinutes"] = "60",
         ["ApiToken:Mode"] = "RoadRegistryJwt",

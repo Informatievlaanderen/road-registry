@@ -112,6 +112,24 @@ public sealed class IdentityProviderClient : IIdentityProviderClient
 
     public async Task RevokeAsync(string token, string tokenTypeHint, CancellationToken cancellationToken)
     {
+        var retry = _options.Retry;
+        for (var attempt = 0; attempt <= retry.MaxRevocationRetries; attempt++)
+        {
+            if (attempt > 0)
+            {
+                await Task.Delay(retry.BaseDelay * attempt, cancellationToken);
+            }
+
+            if (await TryRevokeAsync(token, tokenTypeHint, lastAttempt: attempt == retry.MaxRevocationRetries, cancellationToken))
+            {
+                return;
+            }
+        }
+    }
+
+    /// <returns><c>false</c> when it failed in a way that trying again may help.</returns>
+    private async Task<bool> TryRevokeAsync(string token, string tokenTypeHint, bool lastAttempt, CancellationToken cancellationToken)
+    {
         try
         {
             var (configuration, backchannel) = await GetConfigurationAsync(cancellationToken);
@@ -119,7 +137,7 @@ public sealed class IdentityProviderClient : IIdentityProviderClient
             var revocationEndpoint = configuration.RevocationEndpoint;
             if (string.IsNullOrEmpty(revocationEndpoint))
             {
-                return;
+                return true;
             }
 
             using var request = new HttpRequestMessage(HttpMethod.Post, revocationEndpoint)
@@ -131,14 +149,29 @@ public sealed class IdentityProviderClient : IIdentityProviderClient
                 }))
             };
             using var response = await backchannel.SendAsync(request, cancellationToken);
-            if (!response.IsSuccessStatusCode)
+            if (response.IsSuccessStatusCode)
+            {
+                return true;
+            }
+
+            // A 4xx is ACM/IDM saying no to this request, which asking again does not change. A 429 has had its
+            // retries already, in the http client. What is left to try again is ACM/IDM having a problem.
+            var mayHelpToRetry = (int)response.StatusCode >= 500;
+            if (!mayHelpToRetry || lastAttempt)
             {
                 _logger.LogWarning("ACM/IDM answered {StatusCode} to withdrawing a {TokenType}", (int)response.StatusCode, tokenTypeHint);
             }
+
+            return !mayHelpToRetry;
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            _logger.LogWarning(exception, "Withdrawing a {TokenType} at ACM/IDM failed", tokenTypeHint);
+            if (lastAttempt)
+            {
+                _logger.LogWarning(exception, "Withdrawing a {TokenType} at ACM/IDM failed", tokenTypeHint);
+            }
+
+            return false;
         }
     }
 
