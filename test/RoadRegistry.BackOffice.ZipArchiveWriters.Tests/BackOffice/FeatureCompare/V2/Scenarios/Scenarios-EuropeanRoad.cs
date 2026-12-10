@@ -57,7 +57,7 @@ public class EuropeanRoadScenarios : FeatureCompareTranslatorScenariosBase
     }
 
     [Fact]
-    public async Task RecordForIntegrationRoadSegmentShouldBeIgnored()
+    public async Task RecordForIntegrationRoadSegmentShouldGiveProblem()
     {
         var (zipArchive, expected) = new ExtractV1ZipArchiveBuilder()
             .WithChange((builder, context) =>
@@ -65,13 +65,16 @@ public class EuropeanRoadScenarios : FeatureCompareTranslatorScenariosBase
                 var integrationRoadSegment = context.Integration.DataSet.RoadSegmentDbaseRecords.First();
 
                 // the extract never holds road numbering of an integration road segment,
-                // so without ignoring it this record would be registered again on every upload
+                // so accepting this record would register it again on every upload
                 var record = builder.CreateRoadSegmentEuropeanRoadDbaseRecord();
                 record.WS_OIDN.Value = integrationRoadSegment.WS_OIDN.Value;
                 builder.DataSet.EuropeanRoadDbaseRecords.Add(record);
             })
             .BuildWithResult(_ => TranslatedChanges.Empty);
 
-        await TranslateReturnsExpectedResult(zipArchive, expected);
+        var ex = await Assert.ThrowsAsync<ZipArchiveValidationException>(() => TranslateReturnsExpectedResult(zipArchive, expected));
+        var problem = Assert.Single(ex.Problems);
+        Assert.Equal(nameof(DbaseFileProblems.RoadSegmentIsIntegration), problem.Reason);
+        Assert.Contains("Integratiedata kan niet gewijzigd worden.", FileProblemTranslator.DomainV1.Translate(problem.Translate()).Message);
     }
 }
