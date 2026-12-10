@@ -1,3 +1,10 @@
+## [5.39.10](https://github.com/informatievlaanderen/road-registry/compare/v5.39.9...v5.39.10) (2026-12-10)
+
+
+### Bug Fixes
+
+* **domain-v1:** reject road numbering and junctions of integration road segments in feature compare GAWR-7899 ([f0a0f16](https://github.com/informatievlaanderen/road-registry/commit/f0a0f16e319c3aeee7a14c709f7f19dd93e12fdd))
+
 ## [5.39.9](https://github.com/informatievlaanderen/road-registry/compare/v5.39.8...v5.39.9) (2026-12-09)
 
 
