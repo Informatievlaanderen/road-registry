@@ -71,6 +71,26 @@ removed: without it everyone is logged out.
 without anything new at ACM/IDM. `TokenExchange` has ACM/IDM exchange the access token of the user for one meant for
 the API (RFC 8693), which the API then checks at ACM/IDM. It has only been run against a stand-in for ACM/IDM so far.
 
+## Run a single instance
+
+Run the BFF with a desired count of 1 and without autoscaling.
+
+Sessions, cookies and the data protection keys are in DynamoDB and work across instances. Renewing the tokens of a
+session does not: the lock that makes sure a session is renewed by one request at a time (`KeyedLock` in
+`SessionTokenService`) lives in the memory of one instance. A refresh token of ACM/IDM works exactly once, so when two
+instances renew the same session at the same moment, ACM/IDM refuses the second one and the BFF ends the session. The
+user is logged out for no reason.
+
+This can only happen at the moment a session needs new tokens, about once an hour per session. During a rolling
+deployment the old and the new task run side by side for a short while, so a user can be hit by it then; they have to
+log in again.
+
+A single instance is enough for the load: the BFF only forwards calls. When the task is lost the portal cannot be used
+until a new one has started; the sessions are kept, as they are in DynamoDB.
+
+To run more than one instance, replace the lock by one that all instances share, for example an item per session in
+DynamoDB, taken with a conditional write and given a short TTL.
+
 ## Running it locally
 
 A stand-in for ACM/IDM is part of `docker-compose.yml`: an IdentityServer on `http://localhost:5050`, set up in
