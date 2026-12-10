@@ -443,6 +443,15 @@ public static class DbaseFileProblems
             .Build();
     }
 
+    public static FileError GradeSeparatedJunctionRoadSegmentsAreIntegration(this IDbaseFileRecordProblemBuilder builder, int upperRoadSegmentId, int lowerRoadSegmentId)
+    {
+        return builder
+            .Error(nameof(GradeSeparatedJunctionRoadSegmentsAreIntegration))
+            .WithParameter(new ProblemParameter("UpperRoadSegmentId", upperRoadSegmentId.ToString()))
+            .WithParameter(new ProblemParameter("LowerRoadSegmentId", lowerRoadSegmentId.ToString()))
+            .Build();
+    }
+
     public static FileError LowerRoadSegmentIdOutOfRange(this IDbaseFileRecordProblemBuilder builder, int value)
     {
         return builder
@@ -780,6 +789,14 @@ public static class DbaseFileProblems
     {
         return builder
             .Error(nameof(RoadSegmentIdOutOfRange))
+            .WithParameter(new ProblemParameter("Actual", value.ToString()))
+            .Build();
+    }
+
+    public static FileError RoadSegmentIsIntegration(this IDbaseFileRecordProblemBuilder builder, int value)
+    {
+        return builder
+            .Error(nameof(RoadSegmentIsIntegration))
             .WithParameter(new ProblemParameter("Actual", value.ToString()))
             .Build();
     }

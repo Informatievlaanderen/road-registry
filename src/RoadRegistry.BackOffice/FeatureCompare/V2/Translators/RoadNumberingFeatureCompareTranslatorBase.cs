@@ -127,7 +127,8 @@ public abstract class RoadNumberingFeatureCompareTranslatorBase<TAttributes> : F
     }
 
     // Integration road segments are only handed out as context, their road numbering is not part of the extract.
-    // Treating them as identical road segments would register a new link on every upload that still mentions them.
+    // Treating them as identical road segments would register a new link on every upload that still mentions them,
+    // so a record for one is rejected (see ValidateRoadSegmentIds) and never compared.
     private static IEnumerable<RoadSegmentFeatureCompareRecord> GetRoadSegmentRecords(ZipArchiveEntryFeatureCompareTranslateContext context)
     {
         return context.RoadSegmentRecords.Where(x => x.FeatureType != FeatureType.Integration);
@@ -147,6 +148,14 @@ public abstract class RoadNumberingFeatureCompareTranslatorBase<TAttributes> : F
                     .WithIdentifier(nameof(RoadSegmentNationalRoadAttributeDbaseRecord.WS_OIDN), changeFeature.Attributes.Id);
 
                 problems += recordContext.RoadSegmentIdOutOfRange(changeFeature.Attributes.RoadSegmentId);
+            }
+            else if (wegsegmentFeature.FeatureType == FeatureType.Integration)
+            {
+                var recordContext = _fileName
+                    .AtDbaseRecord(FeatureType.Change, changeFeature.RecordNumber)
+                    .WithIdentifier(nameof(RoadSegmentNationalRoadAttributeDbaseRecord.WS_OIDN), changeFeature.Attributes.Id);
+
+                problems += recordContext.RoadSegmentIsIntegration(changeFeature.Attributes.RoadSegmentId);
             }
         }
 
