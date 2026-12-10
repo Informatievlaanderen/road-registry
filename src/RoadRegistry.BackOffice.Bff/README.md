@@ -40,6 +40,8 @@ The BFF refuses to start when a required setting is missing and says which one.
 | `IdentityProvider:ClientId` | yes | The client of the BFF at ACM/IDM. |
 | `IdentityProvider:ClientSecret` | yes | Secret. |
 | `IdentityProvider:Scopes` | | `offline_access` is what makes ACM/IDM hand out a refresh token; without it a session ends after an hour. |
+| `IdentityProvider:Retry:MaxRetries` | | How many times a call to ACM/IDM is sent again when it answers 429. Default 3, waiting 0.5, 1 and 2 seconds, or what ACM/IDM asks for in `Retry-After` (at most `Retry:MaxDelayInMilliseconds`, default 5000). |
+| `IdentityProvider:Retry:MaxRevocationRetries` | | How many times withdrawing a token at logout is tried again when ACM/IDM is in trouble. Default 2. |
 | `IdentityProvider:PostLogoutRedirectUri` | | Defaults to `Portal:BaseUrl`. Must be registered at ACM/IDM. |
 | `Session:LifetimeInMinutes` | | How long a session lasts without activity. Default 60. |
 | `Session:Store` | | `DynamoDb` (default) or `InMemory` (local development only). |

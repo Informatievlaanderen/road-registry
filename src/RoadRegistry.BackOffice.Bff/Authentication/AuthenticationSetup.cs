@@ -15,6 +15,8 @@ internal static class AuthenticationSetup
     {
         services.AddSingleton<SessionCookieEvents>();
         services.AddSingleton<IdentityProviderEvents>();
+        // Before AddOpenIdConnect: that one builds the http client for ACM/IDM out of what this one prepares.
+        services.AddSingleton<IPostConfigureOptions<OpenIdConnectOptions>, IdentityProvider.TooManyRequestsRetrySetup>();
 
         services
             .AddAuthentication(options =>
