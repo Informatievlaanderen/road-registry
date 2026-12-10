@@ -73,7 +73,7 @@ public class ApiProxyTests
     [Fact]
     public async Task Call_WithoutAnApiKeyConfigured_IsSentOnWithoutOne()
     {
-        await using var host = await BffTestHost.StartAsync(settings => settings["Proxy:ApiKey"] = "");
+        await using var host = await BffTestHost.StartAsync(settings => settings["PublicApi:ApiKey"] = "");
         var browser = host.CreateBrowser();
         await browser.LoginAsync();
 
@@ -204,7 +204,7 @@ public class ApiProxyTests
     [InlineData("", false)]
     public void IsAllowed(string path, bool expected)
     {
-        var options = new ProxyOptions { AllowedPathPrefixes = ["/v2/wegen", "/v3/wegen", "/v2/gemeenten", "/v2/tickets"] };
+        var options = new PublicApiOptions { AllowedPathPrefixes = ["/v2/wegen", "/v3/wegen", "/v2/gemeenten", "/v2/tickets"] };
 
         ApiProxy.IsAllowed(path, options).Should().Be(expected);
     }
