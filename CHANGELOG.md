@@ -1,3 +1,10 @@
+## [5.39.11](https://github.com/informatievlaanderen/road-registry/compare/v5.39.10...v5.39.11) (2026-12-11)
+
+
+### Bug Fixes
+
+* **extract:** include junctions with one integration road segment in an old model extract GAWR-7906 ([27c70cc](https://github.com/informatievlaanderen/road-registry/commit/27c70cc704e9a92b9d489e31b0d6402550bef5fa))
+
 ## [5.39.10](https://github.com/informatievlaanderen/road-registry/compare/v5.39.9...v5.39.10) (2026-12-10)
 
 
