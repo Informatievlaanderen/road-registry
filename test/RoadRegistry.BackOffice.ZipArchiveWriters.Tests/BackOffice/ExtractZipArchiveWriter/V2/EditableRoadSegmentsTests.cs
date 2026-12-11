@@ -123,17 +123,22 @@ public class EditableRoadSegmentsTests
     }
 
     [Theory]
-    [InlineData(6, 7, true, true)]
-    [InlineData(6, 7, false, true)]
-    [InlineData(5, 7, true, false)]
-    [InlineData(5, 7, false, true)]
-    [InlineData(4, 5, true, false)]
-    [InlineData(4, 5, false, false)]
-    public void GradeSeparatedJunctionIsEditable(int upperRoadSegmentId, int lowerRoadSegmentId, bool useEditableExtractDataNearInwinning, bool expected)
+    [InlineData(6, 7, true)]
+    [InlineData(5, 7, true)]
+    [InlineData(7, 5, true)]
+    [InlineData(4, 5, false)]
+    public void GradeSeparatedJunctionIsEditable_WhenAtLeastOneOfItsRoadSegmentsIsEditable(int upperRoadSegmentId, int lowerRoadSegmentId, bool expected)
     {
         var editableRoadSegmentIds = new HashSet<int> { 6, 7, 8, 9, 10, 11, 12 };
 
-        EditableRoadSegments.IsGradeSeparatedJunctionEditable(editableRoadSegmentIds, upperRoadSegmentId, lowerRoadSegmentId, useEditableExtractDataNearInwinning)
+        EditableRoadSegments.IsGradeSeparatedJunctionEditable(editableRoadSegmentIds, upperRoadSegmentId, lowerRoadSegmentId)
             .Should().Be(expected);
+    }
+
+    [Fact]
+    public void GradeSeparatedJunctionIsEditable_WhenNoRoadSegmentIsEditable_ThenNot()
+    {
+        EditableRoadSegments.IsGradeSeparatedJunctionEditable(new HashSet<int>(), 6, 7)
+            .Should().BeFalse();
     }
 }
