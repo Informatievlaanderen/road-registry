@@ -20,6 +20,7 @@ on:
         description: Select the service to deploy
         options:
           - backoffice-api
+          # - backoffice-bff # GAWR-7585: uncomment once the infrastructure for the BFF exists
           - backoffice-commandhost
           - backoffice-eventhost
           - backoffice-ui

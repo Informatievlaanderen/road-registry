@@ -2,9 +2,11 @@ import { reactive } from "vue";
 import router from "@/router";
 
 import PublicApi from "./public-api";
+import BffApi from "./bff-api";
 import UserTokenResult from "@/auth/userTokenResult";
 import OidcClient from "@/auth/roadRegistryOidcClient";
 import RoadRegistry from "@/types/road-registry";
+import { featureToggles } from "@/environment";
 
 const WR_AUTH_APIKEY = "RoadRegistry.BackOffice.UI.Authentication.ApiKey";
 const WR_AUTH_OIDC_VERIFIER = "RoadRegistry.BackOffice.UI.Authentication.OidcVerifier";
@@ -32,16 +34,27 @@ export const AuthService = {
     user.state = UserTokenResult.empty();
   },
   getApiKey(): string | null {
+    // With the BFF there is no logging in with an API key: every call goes through the BFF, on a session.
+    if (featureToggles.useBff) {
+      return null;
+    }
     return sessionStorage.getItem(WR_AUTH_APIKEY);
   },
   getAccessToken(): string | null {
     return sessionStorage.getItem(WR_AUTH_ACCESS_TOKEN);
   },
   async initialize(): Promise<void> {
-    await OidcClient.initialize();
+    // With the BFF the portal does not talk to ACM/IDM itself, so it does not need to know where ACM/IDM is.
+    if (!featureToggles.useBff) {
+      await OidcClient.initialize();
+    }
     await this.checkAuthentication();
   },
   async loginApiKey(key: string, url: string): Promise<boolean> {
+    if (featureToggles.useBff) {
+      return false;
+    }
+
     sessionStorage.setItem(WR_AUTH_APIKEY, key);
     const isAuthenticated = await this.checkAuthentication();
     if (isAuthenticated) {
@@ -53,6 +66,13 @@ export const AuthService = {
     return false;
   },
   async loginAcmIdm(url: string): Promise<void> {
+    if (featureToggles.useBff) {
+      // The BFF takes it from here and sends the browser back to `url` once logged in. Nothing is kept in the
+      // browser: no verifier, no tokens, not even where to go next.
+      window.location.href = BffApi.getLoginUrl(url);
+      return;
+    }
+
     await OidcClient.initialize();
 
     const request = await OidcClient.instance.createSigninRequest({});
@@ -82,6 +102,24 @@ export const AuthService = {
     }
   },
   async logout(): Promise<void> {
+    if (featureToggles.useBff) {
+      let logoutUrl: string | null = null;
+      try {
+        logoutUrl = await BffApi.logout();
+      } catch (err) {
+        console.error("Logging out at the BFF failed", err);
+      }
+
+      this.reset();
+      if (logoutUrl) {
+        // On to ACM/IDM, to end the session there too; it sends the browser back to the portal.
+        window.location.href = logoutUrl;
+      } else {
+        void router.push({ name: "login" });
+      }
+      return;
+    }
+
     let idToken = sessionStorage.getItem(WR_AUTH_ID_TOKEN);
     if (idToken) {
       let signoutRequest = await OidcClient.instance.createSignoutRequest({
@@ -105,7 +143,9 @@ export const AuthService = {
   },
   async getCurrentUser(): Promise<RoadRegistry.UserInfo> {
     try {
-      return await PublicApi.Security.getAuthenticatedUser();
+      return featureToggles.useBff
+        ? await BffApi.getAuthenticatedUser()
+        : await PublicApi.Security.getAuthenticatedUser();
     } catch (err) {
       return { claims: [] };
     }

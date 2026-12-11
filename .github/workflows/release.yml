@@ -85,6 +85,26 @@ jobs:
       use-packages-lock: false
     secrets: inherit
 
+  # Built and tested with every release, so the image is known to build. Pushing and deploying it is prepared but
+  # commented out (search for "backoffice-bff" here, in deploy.yml and in deploy-single.yml): those steps need the
+  # image repository and the service to exist, and a leg that fails there would hold back the deploy of everything else.
+  build-backoffice-bff:
+    name: Build BackOffice Bff
+    uses: Informatievlaanderen/build-pipeline/.github/workflows/build-image-v2.yml@main
+    needs: [set-release-version]
+    if: ${{ (github.repository_owner == 'Informatievlaanderen') && (needs.set-release-version.outputs.version != 'none') }}
+    with:
+      registry: ${{ vars.VBR_DEVOPS_DOCKER_REGISTRY }}/road
+      image-file: rr-backoffice-bff-image.tar
+      image-name: backoffice-bff
+      test-project: RoadRegistry.BackOffice.Bff.Tests
+      build-project: RoadRegistry.BackOffice.Bff
+      semver: ${{ needs.set-release-version.outputs.version }}
+      dotnet-version: ${{ vars.VBR_DOTNET_VERSION_10 }}
+      prerestore-script: ./pre-restore.sh
+      use-packages-lock: false
+    secrets: inherit
+
   build-backoffice-ui:
     name: Build BackOffice UI
     uses: ./.github/workflows/build-image-nodejs.yml
@@ -379,6 +399,7 @@ jobs:
         build-adminhost,
         build-jobs-processor,
         build-backoffice-api,
+        build-backoffice-bff,
         build-backoffice-commandhost,
         build-backoffice-eventhost,
         build-backoffice-ui,
@@ -560,6 +581,7 @@ jobs:
             "adminhost",
             "jobs-processor",
             "backoffice-api",
+            # "backoffice-bff", # GAWR-7585: uncomment once the infrastructure for the BFF exists
             "backoffice-commandhost",
             "backoffice-eventhost",
             "backoffice-ui",
@@ -642,6 +664,7 @@ jobs:
         services:
           [
             "backoffice-api",
+            # "backoffice-bff", # GAWR-7585: uncomment once the infrastructure for the BFF exists
             "backoffice-commandhost",
             "backoffice-eventhost",
             "backoffice-ui",
