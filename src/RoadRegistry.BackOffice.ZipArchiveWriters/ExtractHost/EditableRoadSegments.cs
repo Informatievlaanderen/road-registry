@@ -60,16 +60,13 @@ public static class EditableRoadSegments
             : segmentsInContour.Select(x => x.Id).ToHashSet();
     }
 
-    // A grade separated junction is only editable when both its road segments are. Before GAWR-7796 one road segment
-    // in the contour was enough.
+    // A grade separated junction is handed out as editable data as soon as one of its road segments is: the other
+    // one is in the integratiedata then. Only a junction between two integration road segments is left out.
     public static bool IsGradeSeparatedJunctionEditable(
         IReadOnlySet<int> editableRoadSegmentIds,
         int upperRoadSegmentId,
-        int lowerRoadSegmentId,
-        bool useEditableExtractDataNearInwinning)
+        int lowerRoadSegmentId)
     {
-        return useEditableExtractDataNearInwinning
-            ? editableRoadSegmentIds.Contains(upperRoadSegmentId) && editableRoadSegmentIds.Contains(lowerRoadSegmentId)
-            : editableRoadSegmentIds.Contains(upperRoadSegmentId) || editableRoadSegmentIds.Contains(lowerRoadSegmentId);
+        return editableRoadSegmentIds.Contains(upperRoadSegmentId) || editableRoadSegmentIds.Contains(lowerRoadSegmentId);
     }
 }

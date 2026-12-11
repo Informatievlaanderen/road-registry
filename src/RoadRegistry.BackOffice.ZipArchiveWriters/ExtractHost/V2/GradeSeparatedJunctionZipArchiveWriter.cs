@@ -34,8 +34,7 @@ public class GradeSeparatedJunctionZipArchiveWriter : IZipArchiveWriter
             .Where(x => EditableRoadSegments.IsGradeSeparatedJunctionEditable(
                 editableRoadSegmentIds,
                 x.UpperRoadSegmentId,
-                x.LowerRoadSegmentId,
-                zipArchiveDataProvider.UseEditableExtractDataNearInwinning))
+                x.LowerRoadSegmentId))
             .ToList();
 
         const ExtractFileName extractFilename = ExtractFileName.RltOgkruising;
