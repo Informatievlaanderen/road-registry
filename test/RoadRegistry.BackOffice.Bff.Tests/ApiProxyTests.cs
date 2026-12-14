@@ -22,6 +22,9 @@ public class ApiProxyTests
         using var response = await browser.CallAsync(HttpMethod.Get, "/v2/wegen/extracten");
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        // Tells the portal this 401 means "log in", and the browser lets script read it.
+        response.Headers.GetValues("X-Bff-Session").Should().Equal("none");
+        response.Headers.GetValues("Access-Control-Expose-Headers").Single().Should().Contain("X-Bff-Session");
         host.Api.Requests.Should().BeEmpty();
     }
 
@@ -157,7 +160,7 @@ public class ApiProxyTests
     }
 
     [Fact]
-    public async Task Call_A401OfTheApi_ComesBackAsA401()
+    public async Task Call_A401OfTheApi_ComesBackAsA401_WithoutTheNoSessionHeader()
     {
         await using var host = await BffTestHost.StartAsync();
         host.Api.Respond = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized);
@@ -167,6 +170,8 @@ public class ApiProxyTests
         using var response = await browser.CallAsync(HttpMethod.Get, "/v2/wegen/extracten");
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        // The session is fine: sending the user to the login page would bring them straight back to this 401.
+        response.Headers.Contains("X-Bff-Session").Should().BeFalse();
     }
 
     [Theory]

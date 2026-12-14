@@ -79,7 +79,7 @@ internal static class ApiProxy
         var session = httpContext.GetSession();
         if (session is null)
         {
-            httpContext.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            RespondWithNoSession(httpContext);
             return;
         }
 
@@ -100,7 +100,7 @@ internal static class ApiProxy
         {
             // The session ended while renewing it. Take the cookie away too, so the portal stops sending it.
             await httpContext.SignOutAsync(BffAuthenticationDefaults.SessionScheme);
-            httpContext.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            RespondWithNoSession(httpContext);
             return;
         }
 
@@ -112,6 +112,12 @@ internal static class ApiProxy
             httpClient.Invoker,
             ForwarderRequestConfig.Empty,
             ApiTransformer.Instance);
+    }
+
+    private static void RespondWithNoSession(HttpContext httpContext)
+    {
+        httpContext.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        httpContext.Response.Headers[BffAuthenticationDefaults.NoSessionHeader] = BffAuthenticationDefaults.NoSessionHeaderValue;
     }
 
     internal static bool IsAllowed(PathString path, PublicApiOptions options)

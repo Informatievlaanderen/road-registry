@@ -58,8 +58,8 @@ public static class BffStartup
                 .WithMethods("GET", "POST", "PUT", "DELETE", "PATCH")
                 .WithHeaders("Content-Type", "Accept", CrossSiteRequestProtectionMiddleware.RequiredHeader)
                 // Headers of the API that the portal reads: where the ticket of a request is, and how long to wait
-                // before asking again.
-                .WithExposedHeaders("Location", "Retry-After")
+                // before asking again. And the header that says a 401 means "no session".
+                .WithExposedHeaders("Location", "Retry-After", BffAuthenticationDefaults.NoSessionHeader)
                 .SetPreflightMaxAge(TimeSpan.FromMinutes(10))));
 
         return services;
