@@ -4,9 +4,13 @@ import axios from "axios";
 import { trimEnd } from "lodash";
 import { featureToggles, API_OLDENDPOINT } from "@/environment";
 import { downloadFile } from "@/core/utils/file-utils";
+import BffApi from "./bff-api";
 
 const directApiEndpoint = trimEnd(API_OLDENDPOINT, "/");
-const apiEndpoint = trimEnd(featureToggles.useDirectApiCalls ? directApiEndpoint : "/roads", "/");
+// With the BFF switched on every call of the portal goes through it.
+const apiEndpoint = featureToggles.useBff
+  ? BffApi.endpoint
+  : trimEnd(featureToggles.useDirectApiCalls ? directApiEndpoint : "/roads", "/");
 
 export const BackOfficeApi = {
   ChangeFeed: {

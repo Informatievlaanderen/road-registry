@@ -1,0 +1,32 @@
+[
+  {
+    "Description": "The BFF of the Road Registry portal, local development",
+    "PostLogoutRedirectUris": [
+      "http://localhost:1234"
+    ],
+    "AbsoluteRefreshTokenLifetime": 28800,
+    "RequirePkce": true,
+    "RefreshTokenUsage": "OneTimeOnly",
+    "RedirectUris": [
+      "http://localhost:10012/api/auth/callback"
+    ],
+    "AllowedGrantTypes": [
+      "authorization_code"
+    ],
+    "AlwaysIncludeUserClaimsInIdToken": true,
+    "ClientId": "road-registry-local-dev",
+    "AllowOfflineAccess": true,
+    "RefreshTokenExpiration": "Absolute",
+    "ClientSecrets": [
+      "a_very=Secr3t*Key"
+    ],
+    "AccessTokenLifetime": 300,
+    "AllowedScopes": [
+      "openid",
+      "profile",
+      "vo",
+      "dv_wegenregister",
+      "offline_access"
+    ]
+  }
+]

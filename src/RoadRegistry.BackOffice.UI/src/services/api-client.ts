@@ -42,6 +42,21 @@ const tooManyRequestsRetryDelayInMs = 1000;
 // Set on the request that is being made again, so it is not counted as a second pending request.
 type RetriedRequestConfig = { isRetryAfterTooManyRequests?: boolean };
 
+// On a 401 of its own the BFF says there is no session (any more). A 401 without it comes from the API behind the BFF:
+// the session is fine, so logging in again would only bring the user back to the same 401.
+const bffNoSessionHeader = "x-bff-session";
+const bffNoSessionHeaderValue = "none";
+
+// Whether a failed call means the user has to log in (again).
+const isReasonToLogin = (error: any): boolean => {
+  const status = error.response?.status;
+  if (featureToggles.useBff && status == 401) {
+    return error.response?.headers?.[bffNoSessionHeader] === bffNoSessionHeaderValue;
+  }
+
+  return status == 401 || status == 403;
+};
+
 const delay = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 const createAxiosInstance = (options?: AxiosHttpApiClientOptions) => {
@@ -52,6 +67,13 @@ const createAxiosInstance = (options?: AxiosHttpApiClientOptions) => {
     const apiKey = AuthService.getApiKey();
     if (apiKey) {
       config.headers["x-api-key"] = apiKey;
+    } else if (featureToggles.useBff) {
+      // The call goes to the BFF, which knows the user by the session cookie: the browser has to be told to send that
+      // cookie along to another origin. There is no token to add, the portal does not have one.
+      config.withCredentials = true;
+      // The BFF refuses calls without this header. Another site cannot add it to a request it makes the browser do,
+      // so it proves the call comes from the portal.
+      config.headers["X-Requested-With"] = "XMLHttpRequest";
     } else {
       const token = AuthService.getAccessToken();
       if (token) {
@@ -93,20 +115,32 @@ const createAxiosInstance = (options?: AxiosHttpApiClientOptions) => {
         return http.request(error.config);
       }
 
+      apiStats.pendingRequests--;
+
       if (options?.noRedirectOnUnauthorized !== true) {
-        if (error.response?.status == 403 || error.response?.status == 401) {
+        if (isReasonToLogin(error)) {
+          if (featureToggles.useBff) {
+            // The session at the BFF is gone. Without this the portal keeps showing the user as logged in, on the
+            // login page.
+            AuthService.reset();
+          }
+
           const currentRoute = router.currentRoute.value;
           const redirect = currentRoute?.name === "login" ? currentRoute?.query?.redirect : currentRoute?.fullPath;
-          router.push({
+          void router.push({
             name: "login",
             query: { redirect },
           });
-        } else {
-          console.info(error);
+
+          // The user is on their way to the login page, and the page that made this call is going away with them. It
+          // has nothing left to do with the failure, so it is not handed one: the call simply never comes back.
+          // Handing it on would show as an error nobody catches.
+          return new Promise(() => undefined);
         }
+
+        console.info(error);
       }
 
-      apiStats.pendingRequests--;
       return Promise.reject(error);
     }
   );
