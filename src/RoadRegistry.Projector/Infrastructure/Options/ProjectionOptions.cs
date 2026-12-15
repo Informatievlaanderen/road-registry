@@ -11,6 +11,10 @@ public class ProjectionOptions
     public Option OrganizationSync { get; set; }
     public Option StreetNameSync { get; set; }
     public Option Integration { get; set; }
+
+    // Off unless it is configured: it needs a connection string that not every environment has.
+    public Option IntegrationV2 { get; set; } = new();
+
     public Option MartenMigration { get; set; }
     public Option Read { get; set; }
     public Option Extract { get; set; }
