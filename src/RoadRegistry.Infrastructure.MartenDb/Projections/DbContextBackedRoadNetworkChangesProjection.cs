@@ -8,7 +8,7 @@ using Marten;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
-// Drives a set of RunnerDbContext-backed sub-projections against a single SQL Server read model. For each daemon batch
+// Drives a set of RunnerDbContext-backed sub-projections against a single read model. For each daemon batch
 // it creates one TDbContext, applies every sub-projection's handlers for every event, and commits once - advancing a
 // single projection-state row (keyed by this projection's name) atomically with the read-model writes. That single
 // position is the SQL-side idempotency guard for events re-delivered after the Marten progression and the SQL Server
@@ -16,7 +16,8 @@ using Microsoft.Extensions.Logging;
 // page it was given, that one position covers every event the batch applied, so a re-delivered page is skipped whole
 // and the handlers do not have to be idempotent themselves.
 //
-// Two things speed up the write side, both under ProjectionCatchUpOptions, neither changing what is written:
+// The read model can be in SQL Server or in PostgreSQL. Two things speed up the write side, both only for SQL Server
+// and both under ProjectionCatchUpOptions, neither changing what is written:
 //   - a batch's high-volume inserts are streamed with SqlBulkCopy instead of EF's per-row INSERT batching. This is
 //     driven by how many rows of one type a batch holds, not by catching up, so a large live batch benefits too;
 //   - the read model's non-clustered indexes are disabled while catching up on a backlog big enough to be worth it,
@@ -174,10 +175,9 @@ public abstract class DbContextBackedRoadNetworkChangesProjection<TDbContext> : 
         projectionState.Position = newPosition;
         context.ChangeTracker.DetectChanges();
 
-        // Bulk copy is a SQL Server path: on a provider without relational metadata Collect itself would fail, so keep
-        // the whole thing out of the way there.
+        // Bulk copy is a SQL Server path: any other provider takes the EF path.
         IReadOnlyList<SqlServerBulkInserter.BulkInsertBatch> bulkInsertBatches =
-            _bulkInsertEnabled && context.Database.IsRelational()
+            _bulkInsertEnabled && context.Database.IsSqlServer()
                 ? SqlServerBulkInserter.Collect(context, _options.BulkInsertThreshold)
                 : [];
 
@@ -243,6 +243,11 @@ public abstract class DbContextBackedRoadNetworkChangesProjection<TDbContext> : 
             projection => projection.OnCatchUpStartedAsync(cancellationToken),
             cancellationToken).ConfigureAwait(false);
 
+        if (!await HasSqlServerReadModelAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
         // Say what state the read model's indexes are already in, before this run decides what to do with them. A
         // disabled index is indistinguishable from a missing one in a query plan, and it outlives the run that
         // disabled it: a host killed mid-catch-up leaves them off, and the next run - including one configured to
@@ -293,9 +298,21 @@ public abstract class DbContextBackedRoadNetworkChangesProjection<TDbContext> : 
             projection => projection.OnCatchUpFinishedAsync(cancellationToken),
             cancellationToken).ConfigureAwait(false);
 
+        if (!await HasSqlServerReadModelAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
         // Unconditional on the option: a host that ran with it enabled, was killed, and came back with it disabled
         // must still put the indexes back. Costs one catalog query when there is nothing disabled.
         await RebuildDisabledIndexesAsync("now that the projection is caught up", cancellationToken).ConfigureAwait(false);
+    }
+
+    // The index maintenance reads and alters the catalog of SQL Server; a read model elsewhere keeps its indexes.
+    private async Task<bool> HasSqlServerReadModelAsync(CancellationToken cancellationToken)
+    {
+        await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return context.Database.IsSqlServer();
     }
 
     private async Task RebuildDisabledIndexesAsync(string reason, CancellationToken cancellationToken)
@@ -320,11 +337,6 @@ public abstract class DbContextBackedRoadNetworkChangesProjection<TDbContext> : 
         try
         {
             await using var context = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-            if (!context.Database.IsRelational())
-            {
-                return;
-            }
-
             var disabled = await SqlServerIndexMaintenance.FindDisabledAsync(context, cancellationToken).ConfigureAwait(false);
             if (disabled.Count == 0)
             {

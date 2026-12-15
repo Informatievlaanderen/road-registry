@@ -1,12 +1,12 @@
-namespace RoadRegistry.Pbs.Projections;
+namespace RoadRegistry.Infrastructure.MartenDb.Projections;
 
 using System.Collections.Generic;
 using RoadRegistry.ValueObjects;
 
-// Maps V1 (legacy) domain values to their V2 equivalents for the PBS product, using the same migration tables as the
+// Maps V1 (legacy) domain values to their V2 equivalents for the read models, using the same migration tables as the
 // Inwinning ZipArchiveWriters (RoadSegmentsZipArchiveWriter / RoadNodesZipArchiveWriter / GradeSeparatedJunctionZipArchiveWriter).
-// Where those writers throw for an unmapped value, PBS returns null instead - the product stores null when no mapping was possible.
-internal static class V1ToV2
+// Where those writers throw for an unmapped value, this returns null instead - the read models store null when no mapping was possible.
+public static class V1ToV2
 {
     public static RoadSegmentGeometryDrawMethodV2? Method(string v1)
     {

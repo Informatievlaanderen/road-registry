@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -22,6 +23,8 @@ using RoadRegistry.BackOffice;
 using RoadRegistry.Extracts.Projections.Setup;
 using RoadRegistry.Infrastructure.MartenDb.Projections;
 using RoadRegistry.Infrastructure.MartenDb.Setup;
+using RoadRegistry.IntegrationV2.Projections;
+using RoadRegistry.IntegrationV2.Schema;
 using RoadRegistry.Pbs.Projections;
 using RoadRegistry.Pbs.Schema;
 using RoadRegistry.Pbs.Schema.Records;
@@ -261,6 +264,7 @@ public partial class ProjectionsController
             WellKnownProjectionStateNames.RoadNetworkChangesPbsProjection => TruncatePbsReadModel,
             WellKnownProjectionStateNames.RoadNetworkChangesWmsWfsV2Projection => TruncateWmsWfsV2ReadModel,
             WellKnownProjectionStateNames.RoadNetworkChangesWmsWfsV1InwinningProjection => TruncateWmsWfsV1InwinningReadModel,
+            WellKnownProjectionStateNames.RoadNetworkChangesIntegrationV2Projection => TruncateIntegrationV2ReadModel,
             WellKnownProjectionStateNames.RoadNetworkChangesPbsTempProjection => TruncatePbsTempReadModel,
             WellKnownProjectionStateNames.RoadNetworkChangesWmsWfsV2TempProjection => TruncateWmsWfsV2TempReadModel,
             _ => null
@@ -325,6 +329,14 @@ public partial class ProjectionsController
         await TruncateProjectionTables(context, nameof(RoadNetworkChangesWmsWfsV1InwinningProjection), excludeEntity: null, cancellationToken);
     }
 
+    private async Task TruncateIntegrationV2ReadModel(CancellationToken cancellationToken)
+    {
+        var factory = HttpContext.RequestServices.GetRequiredService<IDbContextFactory<IntegrationV2Context>>();
+        await using var context = await factory.CreateDbContextAsync(cancellationToken);
+
+        await TruncatePostgreSqlProjectionTables(context, nameof(RoadNetworkChangesIntegrationV2Projection), _logger, cancellationToken);
+    }
+
     // Every table in the model - so a newly added table is wiped automatically - except the projection-state row
     // (deleted by name, it is the SQL-side idempotency position that would otherwise make the restarted projection skip
     // every replayed event), a table the context maps but does not migrate - it belongs to another read model - and
@@ -332,6 +344,7 @@ public partial class ProjectionsController
     internal static IReadOnlyList<string> GetTablesToTruncate(DbContext context, Func<Type, bool>? excludeEntity)
     {
         // The design-time model: the read-optimized runtime model does not keep which tables are excluded from migrations.
+        var sql = context.GetService<ISqlGenerationHelper>();
         var tables = new List<string>();
         foreach (var entityType in context.GetService<IDesignTimeModel>().Model.GetEntityTypes())
         {
@@ -347,8 +360,7 @@ public partial class ProjectionsController
                 continue;
             }
 
-            var schema = entityType.GetSchema();
-            tables.Add(schema is null ? $"[{table}]" : $"[{schema}].[{table}]");
+            tables.Add(sql.DelimitIdentifier(table, entityType.GetSchema()));
         }
 
         return tables;
@@ -360,6 +372,33 @@ public partial class ProjectionsController
         {
             await _documentStore.Advanced.Clean.DeleteDocumentsByTypeAsync(documentType, cancellationToken);
         }
+    }
+
+    // One statement for all tables: PostgreSQL refuses to truncate a table that another one refers to, unless that one
+    // is truncated along with it. Views do not stand in the way there.
+    internal static async Task TruncatePostgreSqlProjectionTables<TContext>(
+        TContext context,
+        string projectionName,
+        ILogger logger,
+        CancellationToken cancellationToken)
+        where TContext : Be.Vlaanderen.Basisregisters.ProjectionHandling.Runner.RunnerDbContext<TContext>
+    {
+        var tables = string.Join(", ", GetTablesToTruncate(context, excludeEntity: null));
+
+        var strategy = context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async token =>
+        {
+            await using var transaction = await context.Database.BeginTransactionAsync(token);
+
+            logger.LogInformation("Rebuilding {ProjectionName}: truncating tables {Tables}.", projectionName, tables);
+            await context.Database.ExecuteSqlRawAsync($"TRUNCATE TABLE {tables};", token);
+
+            await context.ProjectionStates
+                .Where(x => x.Name == projectionName)
+                .ExecuteDeleteAsync(token);
+
+            await transaction.CommitAsync(token);
+        }, cancellationToken);
     }
 
     private async Task TruncateProjectionTables<TContext>(

@@ -60,6 +60,7 @@ public static class MigrationTables
     public const string Product = "__EFMigrationsHistoryProduct";
     public const string Editor = "__EFMigrationsHistoryEditor";
     public const string Integration = "__EFMigrationsHistory";
+    public const string IntegrationV2 = "__EFMigrationsHistoryIntegrationV2";
     public const string Wms = "__EFMigrationsHistoryWms";
     public const string Wfs = "__EFMigrationsHistoryWfs";
     public const string Pbs = "__EFMigrationsHistoryPbs";
