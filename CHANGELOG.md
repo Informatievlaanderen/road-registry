@@ -1,3 +1,10 @@
+# [5.44.0](https://github.com/informatievlaanderen/road-registry/compare/v5.43.4...v5.44.0) (2026-12-15)
+
+
+### Features
+
+* add a BFF that keeps the tokens of portal users out of the browser GAWR-7585 ([6b1e552](https://github.com/informatievlaanderen/road-registry/commit/6b1e5523cbfee92e2931fc1d75565711dc61e796))
+
 ## [5.43.4](https://github.com/informatievlaanderen/road-registry/compare/v5.43.3...v5.43.4) (2026-12-11)
 
 
