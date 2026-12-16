@@ -16,7 +16,7 @@ public class OrganizationRecordConfiguration : IEntityTypeConfiguration<Organiza
 {
     public void Configure(EntityTypeBuilder<OrganizationRecord> b)
     {
-        b.ConfigureIntegrationRecord("organization_latest_items_v2");
+        b.ConfigureIntegrationRecord("organization_latest_items");
         b.HasKey(x => x.Code);
 
         b.Property(x => x.Code).HasColumnName("code");

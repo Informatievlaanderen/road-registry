@@ -1,6 +1,5 @@
 namespace RoadRegistry.Projections.Tests.Projections.IntegrationV2;
 
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -16,7 +15,6 @@ using RoadRegistry.RoadSegment.Events.V2;
 using RoadRegistry.RoadSegment.ValueObjects;
 using RoadRegistry.Tests.AggregateTests;
 using RoadRegistry.ValueObjects;
-using RoadSegmentV1 = RoadRegistry.RoadSegment.Events.V1;
 
 public class RoadSegmentIntegrationV2ProjectionTests
 {
@@ -41,7 +39,7 @@ public class RoadSegmentIntegrationV2ProjectionTests
     [Fact]
     public void EnsureAllRoadSegmentEventsAreHandledExactlyOnce()
     {
-        IntegrationV2ProjectionEventCoverage.AssertHandlesEverythingIn("RoadRegistry.RoadSegment.Events", new RoadSegmentIntegrationV2Projection());
+        IntegrationProjectionEventCoverage.AssertHandlesEverythingIn("RoadRegistry.RoadSegment.Events.V2", new RoadSegmentIntegrationV2Projection());
     }
 
     [Fact]
@@ -64,7 +62,6 @@ public class RoadSegmentIntegrationV2ProjectionTests
         await scenario.GivenAsync(added);
 
         var segment = await Load(scenario);
-        segment.IsV2.Should().BeTrue();
         segment.IsRemoved.Should().BeFalse();
         segment.StatusId.Should().Be(added.Status.Translation.Identifier);
         segment.StatusLabel.Should().Be(added.Status.Translation.Name);
@@ -275,144 +272,50 @@ public class RoadSegmentIntegrationV2ProjectionTests
         (await scenario.Query<RoadSegmentRecord>()).Should().BeEmpty();
     }
 
+    // The inwinning is the first this read model hears of a road segment that comes from V1.
     [Fact]
-    public async Task WhenRoadSegmentIsImported_ThenItsValuesAreMappedToV2()
+    public async Task WhenRoadSegmentWasMigrated_ThenStoredWithEverythingUnderIt()
     {
         var scenario = Scenario();
-        var imported = ImportedRoadSegment();
+        var added = _testData.Segment1Added;
 
-        await scenario.GivenAsync(imported);
-
-        var segment = await Load(scenario);
-        var length = segment.Geometry.Length;
-        segment.IsV2.Should().BeFalse();
-        segment.StatusId.Should().Be(RoadSegmentStatusV2.Gerealiseerd.Translation.Identifier);
-        segment.MethodId.Should().Be(RoadSegmentGeometryDrawMethodV2.Ingemeten.Translation.Identifier);
-        segment.StartNodeId.Should().Be(1);
-        // V1 stores 0 for a road node that is not there.
-        segment.EndNodeId.Should().BeNull();
-        segment.TrafficDirections.Should().BeEmpty();
-        segment.Morphologies.Should().ContainSingle().Which.ToPosition.Should().Be(length);
-        segment.Categories.Should().ContainSingle();
-        segment.AccessRestrictions.Should().ContainSingle();
-        segment.Surfaces.Should().ContainSingle().Which.ToPosition.Should().Be(length);
-        segment.Maintainers.Should().ContainSingle().Which.MaintainerId.Should().Be("44021");
-        segment.StreetNames.Select(x => (x.SideId, x.StreetNameId)).Should().BeEquivalentTo([(1, 123), (2, -9)]);
-    }
-
-    // An import followed by the inwinning: the V1 values are replaced and the road segment turns into a V2 one.
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task WhenAnImportedRoadSegmentIsMigrated_ThenItIsV2(bool sameBatch)
-    {
-        var scenario = Scenario();
-
-        await Given(scenario, sameBatch, ImportedRoadSegment(), Migrated());
+        await scenario.GivenAsync(Migrated());
 
         var segment = await Load(scenario);
-        segment.IsV2.Should().BeTrue();
+        segment.StatusId.Should().Be(added.Status.Translation.Identifier);
         segment.TrafficDirections.Should().NotBeEmpty();
-        segment.StreetNames.Should().HaveCount(_testData.Segment1Added.StreetNameId.Values.Count);
-        segment.Maintainers.Should().HaveCount(_testData.Segment1Added.MaintenanceAuthorityId.Values.Count);
+        segment.StreetNames.Should().HaveCount(added.StreetNameId.Values.Count);
+        segment.Maintainers.Should().HaveCount(added.MaintenanceAuthorityId.Values.Count);
+        segment.EuropeanRoads.Should().HaveCount(added.EuropeanRoadNumbers.Count);
     }
 
+    // Without ever having been ingewonnen there is nothing to flag; once it is, the row is kept and comes back.
     [Fact]
-    public async Task WhenRemovedBecauseOfMigrationAndMigratedLater_ThenItIsNotRemovedAnymore()
+    public async Task WhenRemovedBecauseOfMigration_ThenOnlyARoadSegmentThatIsHereIsFlagged()
     {
         var scenario = Scenario();
 
-        await scenario.GivenAsync(ImportedRoadSegment());
-        await scenario.GivenAsync(new RoadSegmentWasRemovedBecauseOfMigration
+        await scenario.GivenAsync(RemovedBecauseOfMigration());
+        (await scenario.Query<RoadSegmentRecord>()).Should().BeEmpty();
+
+        await scenario.GivenAsync(Migrated());
+        (await Load(scenario)).IsRemoved.Should().BeFalse();
+
+        await scenario.GivenAsync(RemovedBecauseOfMigration());
+        (await Load(scenario)).IsRemoved.Should().BeTrue();
+
+        await scenario.GivenAsync(Migrated());
+        (await Load(scenario)).IsRemoved.Should().BeFalse();
+    }
+
+    private RoadSegmentWasRemovedBecauseOfMigration RemovedBecauseOfMigration()
+    {
+        return new RoadSegmentWasRemovedBecauseOfMigration
         {
             RoadSegmentId = new RoadSegmentId(1),
             Geometry = _testData.Segment1Added.Geometry,
             StartNodeId = new RoadNodeId(1),
             EndNodeId = new RoadNodeId(2),
-            Provenance = Provenance
-        });
-
-        var removed = await Load(scenario);
-        removed.IsRemoved.Should().BeTrue();
-        removed.IsV2.Should().BeTrue();
-
-        await scenario.GivenAsync(Migrated());
-
-        (await Load(scenario)).IsRemoved.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task WhenOneStreetNameOfAV1RoadSegmentChanges_ThenTheOtherSideIsKept()
-    {
-        var scenario = Scenario();
-
-        await scenario.GivenAsync(ImportedRoadSegment());
-        await scenario.GivenAsync(new RoadSegmentV1.RoadSegmentStreetNamesChanged
-        {
-            RoadSegmentId = 1,
-            GeometryDrawMethod = RoadSegmentGeometryDrawMethod.Measured,
-            Version = 2,
-            LeftSideStreetNameId = null,
-            RightSideStreetNameId = 123,
-            Provenance = Provenance
-        });
-
-        // Both sides the same is one row for both.
-        (await Load(scenario)).StreetNames.Should().ContainSingle()
-            .Which.Should().Match<RoadSegmentStreetNameRecord>(x => x.SideId == 3 && x.StreetNameId == 123);
-    }
-
-    // In the old system the road segment moved to another stream; it was not removed.
-    [Fact]
-    public async Task WhenOutlinedRoadSegmentRemoved_ThenTheRoadSegmentIsKept()
-    {
-        var scenario = Scenario();
-
-        await scenario.GivenAsync(ImportedRoadSegment());
-        await scenario.GivenAsync(new RoadSegmentV1.OutlinedRoadSegmentRemoved { RoadSegmentId = 1, Provenance = Provenance });
-
-        (await Load(scenario)).IsRemoved.Should().BeFalse();
-    }
-
-    private RoadSegmentV1.ImportedRoadSegment ImportedRoadSegment()
-    {
-        var origin = new RoadSegmentV1.ValueObjects.ImportedRoadSegmentSideAttribute { Municipality = "", MunicipalityNISCode = "", StreetName = "", StreetNameId = null };
-        return new RoadSegmentV1.ImportedRoadSegment
-        {
-            RoadSegmentId = 1,
-            Geometry = _testData.Segment1Added.Geometry,
-            GeometryDrawMethod = RoadSegmentGeometryDrawMethod.Measured,
-            GeometryVersion = 1,
-            Version = 1,
-            Status = RoadSegmentStatus.InUse,
-            Morphology = RoadSegmentMorphology.Motorway,
-            Category = RoadSegmentCategory.EuropeanMainRoad,
-            AccessRestriction = RoadSegmentAccessRestriction.PublicRoad,
-            StartNodeId = 1,
-            EndNodeId = 0,
-            LeftSide = new RoadSegmentV1.ValueObjects.ImportedRoadSegmentSideAttribute { Municipality = "", MunicipalityNISCode = "", StreetName = "", StreetNameId = 123 },
-            RightSide = origin,
-            MaintenanceAuthority = new RoadSegmentV1.ValueObjects.MaintenanceAuthority { Code = "44021", Name = "Gent" },
-            Lanes = [],
-            Widths = [],
-            Surfaces =
-            [
-                new RoadSegmentV1.ValueObjects.ImportedRoadSegmentSurfaceAttribute
-                {
-                    AsOfGeometryVersion = 1,
-                    AttributeId = 1,
-                    FromPosition = 0,
-                    ToPosition = 1,
-                    Type = RoadSegmentSurfaceType.SolidSurface,
-                    Origin = null!
-                }
-            ],
-            PartOfEuropeanRoads = [],
-            PartOfNationalRoads = [],
-            PartOfNumberedRoads = [],
-            Origin = null!,
-            RecordingDate = DateTime.UnixEpoch,
-            When = DateTimeOffset.UnixEpoch,
             Provenance = Provenance
         };
     }

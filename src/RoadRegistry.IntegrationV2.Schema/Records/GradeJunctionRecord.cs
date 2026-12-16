@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using NetTopologySuite.Geometries;
 
-// Gelijkgrondse kruising. Only exists for road segments that are ingewonnen, so it needs no IsV2.
+// Gelijkgrondse kruising. V1 does not have them.
 public class GradeJunctionRecord : IntegrationRecord
 {
     public required int Id { get; set; }
@@ -17,7 +17,7 @@ public class GradeJunctionRecordConfiguration : IEntityTypeConfiguration<GradeJu
 {
     public void Configure(EntityTypeBuilder<GradeJunctionRecord> b)
     {
-        b.ConfigureIntegrationRecord("grade_junction_latest_items_v2");
+        b.ConfigureIntegrationRecord("grade_junction_latest_items");
         b.HasKey(x => x.Id);
 
         b.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();

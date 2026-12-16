@@ -23,6 +23,8 @@ using RoadRegistry.BackOffice;
 using RoadRegistry.Extracts.Projections.Setup;
 using RoadRegistry.Infrastructure.MartenDb.Projections;
 using RoadRegistry.Infrastructure.MartenDb.Setup;
+using RoadRegistry.IntegrationV1.Projections;
+using RoadRegistry.IntegrationV1.Schema;
 using RoadRegistry.IntegrationV2.Projections;
 using RoadRegistry.IntegrationV2.Schema;
 using RoadRegistry.Pbs.Projections;
@@ -264,6 +266,7 @@ public partial class ProjectionsController
             WellKnownProjectionStateNames.RoadNetworkChangesPbsProjection => TruncatePbsReadModel,
             WellKnownProjectionStateNames.RoadNetworkChangesWmsWfsV2Projection => TruncateWmsWfsV2ReadModel,
             WellKnownProjectionStateNames.RoadNetworkChangesWmsWfsV1InwinningProjection => TruncateWmsWfsV1InwinningReadModel,
+            WellKnownProjectionStateNames.RoadNetworkChangesIntegrationV1Projection => TruncateIntegrationV1ReadModel,
             WellKnownProjectionStateNames.RoadNetworkChangesIntegrationV2Projection => TruncateIntegrationV2ReadModel,
             WellKnownProjectionStateNames.RoadNetworkChangesPbsTempProjection => TruncatePbsTempReadModel,
             WellKnownProjectionStateNames.RoadNetworkChangesWmsWfsV2TempProjection => TruncateWmsWfsV2TempReadModel,
@@ -327,6 +330,14 @@ public partial class ProjectionsController
         // Only the lists: the V1 tables are mapped, not migrated, so they are left alone - a replay sets their IsV2
         // flags again.
         await TruncateProjectionTables(context, nameof(RoadNetworkChangesWmsWfsV1InwinningProjection), excludeEntity: null, cancellationToken);
+    }
+
+    private async Task TruncateIntegrationV1ReadModel(CancellationToken cancellationToken)
+    {
+        var factory = HttpContext.RequestServices.GetRequiredService<IDbContextFactory<IntegrationV1Context>>();
+        await using var context = await factory.CreateDbContextAsync(cancellationToken);
+
+        await TruncatePostgreSqlProjectionTables(context, nameof(RoadNetworkChangesIntegrationV1Projection), _logger, cancellationToken);
     }
 
     private async Task TruncateIntegrationV2ReadModel(CancellationToken cancellationToken)

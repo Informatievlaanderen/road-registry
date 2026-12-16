@@ -13,7 +13,7 @@ using RoadRegistry.IntegrationV2.Schema;
 namespace RoadRegistry.IntegrationV2.Schema.Migrations
 {
     [DbContext(typeof(IntegrationV2Context))]
-    [Migration("20261215145240_Initial")]
+    [Migration("20261216090624_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -46,7 +46,7 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     b.HasKey("Name");
 
-                    b.ToTable("ProjectionStatesV2", "integration_road");
+                    b.ToTable("ProjectionStates", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.GradeJunctionRecord", b =>
@@ -110,7 +110,7 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     b.HasIndex("VersionTimestamp");
 
-                    b.ToTable("grade_junction_latest_items_v2", "integration_road");
+                    b.ToTable("grade_junction_latest_items", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.GradeSeparatedJunctionRecord", b =>
@@ -138,10 +138,6 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_removed");
 
-                    b.Property<bool>("IsV2")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_v2");
-
                     b.Property<int>("LowerRoadSegmentId")
                         .HasColumnType("integer")
                         .HasColumnName("lower_road_segment_id");
@@ -150,11 +146,12 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                         .HasColumnType("text")
                         .HasColumnName("organization_id");
 
-                    b.Property<int?>("TypeId")
+                    b.Property<int>("TypeId")
                         .HasColumnType("integer")
                         .HasColumnName("type_id");
 
                     b.Property<string>("TypeLabel")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("type_label");
 
@@ -187,7 +184,7 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     b.HasIndex("VersionTimestamp");
 
-                    b.ToTable("grade_separated_junction_latest_items_v2", "integration_road");
+                    b.ToTable("grade_separated_junction_latest_items", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.OrganizationRecord", b =>
@@ -252,7 +249,7 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     b.HasIndex("VersionTimestamp");
 
-                    b.ToTable("organization_latest_items_v2", "integration_road");
+                    b.ToTable("organization_latest_items", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.RoadNodeRecord", b =>
@@ -291,7 +288,7 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                         .HasColumnType("geometry(Geometry,3812)")
                         .HasColumnName("geometry");
 
-                    b.Property<bool?>("Grensknoop")
+                    b.Property<bool>("Grensknoop")
                         .HasColumnType("boolean")
                         .HasColumnName("grensknoop");
 
@@ -300,10 +297,6 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("is_removed");
-
-                    b.Property<bool>("IsV2")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_v2");
 
                     b.Property<string>("OrganizationId")
                         .HasColumnType("text")
@@ -338,7 +331,7 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     b.HasIndex("VersionTimestamp");
 
-                    b.ToTable("road_node_latest_items_v2", "integration_road");
+                    b.ToTable("road_node_latest_items", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.RoadSegmentAccessRestrictionRecord", b =>
@@ -350,11 +343,12 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<int?>("AccessRestrictionId")
+                    b.Property<int>("AccessRestrictionId")
                         .HasColumnType("integer")
                         .HasColumnName("access_restriction_id");
 
                     b.Property<string>("AccessRestrictionLabel")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("access_restriction_label");
 
@@ -376,7 +370,7 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     b.HasIndex("RoadSegmentId");
 
-                    b.ToTable("road_segment_access_restriction_attribute_latest_items_v2", "integration_road");
+                    b.ToTable("road_segment_access_restriction_attribute_latest_items", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.RoadSegmentCategoryRecord", b =>
@@ -389,10 +383,12 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<string>("CategoryId")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("category_id");
 
                     b.Property<string>("CategoryLabel")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("category_label");
 
@@ -414,7 +410,7 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     b.HasIndex("RoadSegmentId");
 
-                    b.ToTable("road_segment_category_attribute_latest_items_v2", "integration_road");
+                    b.ToTable("road_segment_category_attribute_latest_items", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.RoadSegmentEuropeanRoadRecord", b =>
@@ -463,7 +459,7 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     b.HasIndex("VersionTimestamp");
 
-                    b.ToTable("road_segment_european_road_attribute_latest_items_v2", "integration_road");
+                    b.ToTable("road_segment_european_road_attribute_latest_items", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.RoadSegmentMaintainerRecord", b =>
@@ -507,7 +503,7 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     b.HasIndex("RoadSegmentId");
 
-                    b.ToTable("road_segment_maintainer_attribute_latest_items_v2", "integration_road");
+                    b.ToTable("road_segment_maintainer_attribute_latest_items", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.RoadSegmentMorphologyRecord", b =>
@@ -523,11 +519,12 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                         .HasColumnType("double precision")
                         .HasColumnName("from_position");
 
-                    b.Property<int?>("MorphologyId")
+                    b.Property<int>("MorphologyId")
                         .HasColumnType("integer")
                         .HasColumnName("morphology_id");
 
                     b.Property<string>("MorphologyLabel")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("morphology_label");
 
@@ -545,7 +542,7 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     b.HasIndex("RoadSegmentId");
 
-                    b.ToTable("road_segment_morphology_attribute_latest_items_v2", "integration_road");
+                    b.ToTable("road_segment_morphology_attribute_latest_items", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.RoadSegmentNationalRoadRecord", b =>
@@ -594,7 +591,7 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     b.HasIndex("VersionTimestamp");
 
-                    b.ToTable("road_segment_national_road_attribute_latest_items_v2", "integration_road");
+                    b.ToTable("road_segment_national_road_attribute_latest_items", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.RoadSegmentRecord", b =>
@@ -643,15 +640,12 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_removed");
 
-                    b.Property<bool>("IsV2")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_v2");
-
-                    b.Property<int?>("MethodId")
+                    b.Property<int>("MethodId")
                         .HasColumnType("integer")
                         .HasColumnName("method_id");
 
                     b.Property<string>("MethodLabel")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("method_label");
 
@@ -663,11 +657,12 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("start_node_id");
 
-                    b.Property<int?>("StatusId")
+                    b.Property<int>("StatusId")
                         .HasColumnType("integer")
                         .HasColumnName("status_id");
 
                     b.Property<string>("StatusLabel")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("status_label");
 
@@ -698,7 +693,7 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     b.HasIndex("VersionTimestamp");
 
-                    b.ToTable("road_segment_latest_items_v2", "integration_road");
+                    b.ToTable("road_segment_latest_items", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.RoadSegmentStreetNameRecord", b =>
@@ -741,7 +736,7 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     b.HasIndex("StreetNameId");
 
-                    b.ToTable("road_segment_street_name_attribute_latest_items_v2", "integration_road");
+                    b.ToTable("road_segment_street_name_attribute_latest_items", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.RoadSegmentSurfaceRecord", b =>
@@ -761,11 +756,12 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("road_segment_id");
 
-                    b.Property<int?>("SurfaceTypeId")
+                    b.Property<int>("SurfaceTypeId")
                         .HasColumnType("integer")
                         .HasColumnName("surface_type_id");
 
                     b.Property<string>("SurfaceTypeLabel")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("surface_type_label");
 
@@ -779,7 +775,7 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     b.HasIndex("SurfaceTypeId");
 
-                    b.ToTable("road_segment_surface_attribute_latest_items_v2", "integration_road");
+                    b.ToTable("road_segment_surface_attribute_latest_items", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.RoadSegmentTrafficDirectionRecord", b =>
@@ -791,11 +787,12 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<int?>("DirectionId")
+                    b.Property<int>("DirectionId")
                         .HasColumnType("integer")
                         .HasColumnName("direction_id");
 
                     b.Property<string>("DirectionLabel")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("direction_label");
 
@@ -822,7 +819,7 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     b.HasIndex("TrafficType", "DirectionId");
 
-                    b.ToTable("road_segment_traffic_direction_attribute_latest_items_v2", "integration_road");
+                    b.ToTable("road_segment_traffic_direction_attribute_latest_items", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.RoadSegmentAccessRestrictionRecord", b =>

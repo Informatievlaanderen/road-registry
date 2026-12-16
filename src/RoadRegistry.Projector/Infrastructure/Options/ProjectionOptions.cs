@@ -12,7 +12,8 @@ public class ProjectionOptions
     public Option StreetNameSync { get; set; }
     public Option Integration { get; set; }
 
-    // Off unless it is configured: it needs a connection string that not every environment has.
+    // Off unless they are configured: they need a connection string that not every environment has.
+    public Option IntegrationV1 { get; set; } = new();
     public Option IntegrationV2 { get; set; } = new();
 
     public Option MartenMigration { get; set; }

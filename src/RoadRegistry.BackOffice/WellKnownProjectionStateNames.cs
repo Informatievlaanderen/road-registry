@@ -12,6 +12,7 @@
         public const string RoadNetworkChangesPbsProjection = "RoadNetworkChangesPbsProjection:All";
         public const string RoadNetworkChangesWmsWfsV2Projection = "RoadNetworkChangesWmsWfsV2Projection:All";
         public const string RoadNetworkChangesWmsWfsV1InwinningProjection = "RoadNetworkChangesWmsWfsV1InwinningProjection:All";
+        public const string RoadNetworkChangesIntegrationV1Projection = "RoadNetworkChangesIntegrationV1Projection:All";
         public const string RoadNetworkChangesIntegrationV2Projection = "RoadNetworkChangesIntegrationV2Projection:All";
 
         // The shadow projections: the same two read models rebuilt into a schema of their own while the live ones

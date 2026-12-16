@@ -7,6 +7,8 @@ public static class WellKnownSchemas
     public const string EditorMetricsSchema = "RoadRegistryEditorMetrics";
     public const string EditorSchema = "RoadRegistryEditor";
     public const string IntegrationSchema = "integration_road";
+    public const string IntegrationV1Schema = "integration_road_v1";
+    public const string IntegrationV2Schema = "integration_road_v2";
     public const string ExtractsSchema = "RoadRegistryExtracts";
     public const string EventHostSchema = "RoadRegistryBackOfficeEventHost";
     public const string EventSchema = "RoadRegistry";
@@ -60,7 +62,6 @@ public static class MigrationTables
     public const string Product = "__EFMigrationsHistoryProduct";
     public const string Editor = "__EFMigrationsHistoryEditor";
     public const string Integration = "__EFMigrationsHistory";
-    public const string IntegrationV2 = "__EFMigrationsHistoryIntegrationV2";
     public const string Wms = "__EFMigrationsHistoryWms";
     public const string Wfs = "__EFMigrationsHistoryWfs";
     public const string Pbs = "__EFMigrationsHistoryPbs";
