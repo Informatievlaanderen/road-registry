@@ -10,14 +10,10 @@ public class RoadSegmentRecord : BoundedIntegrationRecord
 {
     public required int Id { get; set; }
 
-    // Whether the road segment is ingewonnen. The values of one that is not are mapped from V1, with null where V2 has
-    // no equivalent, and it has no traffic directions.
-    public bool IsV2 { get; set; }
-
-    public int? StatusId { get; set; }
-    public string? StatusLabel { get; set; }
-    public int? MethodId { get; set; }
-    public string? MethodLabel { get; set; }
+    public int StatusId { get; set; }
+    public string StatusLabel { get; set; } = null!;
+    public int MethodId { get; set; }
+    public string MethodLabel { get; set; } = null!;
 
     // Only a road segment that is part of the network has road nodes.
     public int? StartNodeId { get; set; }
@@ -38,11 +34,10 @@ public class RoadSegmentRecordConfiguration : IEntityTypeConfiguration<RoadSegme
 {
     public void Configure(EntityTypeBuilder<RoadSegmentRecord> b)
     {
-        b.ConfigureIntegrationRecord("road_segment_latest_items_v2");
+        b.ConfigureIntegrationRecord("road_segment_latest_items");
         b.HasKey(x => x.Id);
 
         b.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
-        b.Property(x => x.IsV2).HasColumnName("is_v2");
         b.Property(x => x.StatusId).HasColumnName("status_id");
         b.Property(x => x.StatusLabel).HasColumnName("status_label");
         b.Property(x => x.MethodId).HasColumnName("method_id");

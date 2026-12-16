@@ -25,12 +25,12 @@ public abstract class BoundedIntegrationRecord : IntegrationRecord
     }
 }
 
-internal static class BoundedIntegrationRecordConfiguration
+public static class BoundedIntegrationRecordConfiguration
 {
-    public static void ConfigureGeometry<T>(this EntityTypeBuilder<T> b)
+    public static void ConfigureGeometry<T>(this EntityTypeBuilder<T> b, string columnType = IntegrationRecordConfiguration.GeometryColumnType)
         where T : BoundedIntegrationRecord
     {
-        b.Property(x => x.Geometry).HasColumnName("geometry").HasColumnType(IntegrationRecordConfiguration.GeometryColumnType);
+        b.Property(x => x.Geometry).HasColumnName("geometry").HasColumnType(columnType);
         b.Property(x => x.BoundingBoxMaximumX).HasColumnName("bounding_box_maximum_x");
         b.Property(x => x.BoundingBoxMaximumY).HasColumnName("bounding_box_maximum_y");
         b.Property(x => x.BoundingBoxMinimumX).HasColumnName("bounding_box_minimum_x");

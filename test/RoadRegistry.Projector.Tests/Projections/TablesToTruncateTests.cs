@@ -2,6 +2,7 @@ namespace RoadRegistry.Projector.Tests.Projections;
 
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using RoadRegistry.IntegrationV1.Schema;
 using RoadRegistry.IntegrationV2.Schema;
 using RoadRegistry.Projector.Projections;
 using RoadRegistry.WmsWfsV1Inwinning;
@@ -51,7 +52,20 @@ public class TablesToTruncateTests
     }
 
     [Fact]
-    public void IntegrationV2TruncatesOnlyItsOwnTables()
+    public void IntegrationV1TruncatesOnlyItsOwnSchema()
+    {
+        using var context = new IntegrationV1Context(new DbContextOptionsBuilder<IntegrationV1Context>()
+            .UseNpgsql("Host=localhost;Database=unused", o => o.UseNetTopologySuite())
+            .Options);
+
+        var tables = ProjectionsController.GetTablesToTruncate(context, excludeEntity: null);
+
+        tables.Should().Contain("integration_road_v1.road_segment_latest_items")
+            .And.OnlyContain(table => table.StartsWith("integration_road_v1.") && table.EndsWith("_latest_items"));
+    }
+
+    [Fact]
+    public void IntegrationV2TruncatesOnlyItsOwnSchema()
     {
         using var context = new IntegrationV2Context(new DbContextOptionsBuilder<IntegrationV2Context>()
             .UseNpgsql("Host=localhost;Database=unused", o => o.UseNetTopologySuite())
@@ -59,8 +73,7 @@ public class TablesToTruncateTests
 
         var tables = ProjectionsController.GetTablesToTruncate(context, excludeEntity: null);
 
-        // The tables without the suffix belong to the Integration.ProjectionHost.
-        tables.Should().Contain("integration_road.road_segment_latest_items_v2")
-            .And.OnlyContain(table => table.StartsWith("integration_road.") && table.EndsWith("_v2"));
+        tables.Should().Contain("integration_road_v2.road_segment_latest_items")
+            .And.OnlyContain(table => table.StartsWith("integration_road_v2.") && table.EndsWith("_latest_items"));
     }
 }

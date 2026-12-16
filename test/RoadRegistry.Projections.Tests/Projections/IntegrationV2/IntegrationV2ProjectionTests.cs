@@ -5,12 +5,10 @@ using AutoFixture;
 using Be.Vlaanderen.Basisregisters.GrAr.Provenance;
 using FluentAssertions;
 using RoadRegistry.GradeJunction.Events.V2;
-using RoadRegistry.GradeSeparatedJunction.Events.V1;
 using RoadRegistry.GradeSeparatedJunction.Events.V2;
 using RoadRegistry.IntegrationV2.Projections;
 using RoadRegistry.IntegrationV2.Schema.Records;
 using RoadRegistry.Organization.Events.V2;
-using RoadRegistry.RoadNode.Events.V1;
 using RoadRegistry.RoadNode.Events.V2;
 using RoadRegistry.Tests.AggregateTests;
 using RoadRegistry.ValueObjects;
@@ -30,10 +28,10 @@ public class IntegrationV2ProjectionTests
     [Fact]
     public void EnsureAllEventsAreHandledExactlyOnce()
     {
-        IntegrationV2ProjectionEventCoverage.AssertHandlesEverythingIn("RoadRegistry.Organization.Events", new OrganizationIntegrationV2Projection());
-        IntegrationV2ProjectionEventCoverage.AssertHandlesEverythingIn("RoadRegistry.RoadNode.Events", new RoadNodeIntegrationV2Projection());
-        IntegrationV2ProjectionEventCoverage.AssertHandlesEverythingIn("RoadRegistry.GradeJunction.Events", new GradeJunctionIntegrationV2Projection());
-        IntegrationV2ProjectionEventCoverage.AssertHandlesEverythingIn("RoadRegistry.GradeSeparatedJunction.Events", new GradeSeparatedJunctionIntegrationV2Projection());
+        IntegrationProjectionEventCoverage.AssertHandlesEverythingIn("RoadRegistry.Organization.Events.V2", new OrganizationIntegrationV2Projection());
+        IntegrationProjectionEventCoverage.AssertHandlesEverythingIn("RoadRegistry.RoadNode.Events.V2", new RoadNodeIntegrationV2Projection());
+        IntegrationProjectionEventCoverage.AssertHandlesEverythingIn("RoadRegistry.GradeJunction.Events.V2", new GradeJunctionIntegrationV2Projection());
+        IntegrationProjectionEventCoverage.AssertHandlesEverythingIn("RoadRegistry.GradeSeparatedJunction.Events.V2", new GradeSeparatedJunctionIntegrationV2Projection());
     }
 
     [Fact]
@@ -56,46 +54,41 @@ public class IntegrationV2ProjectionTests
         (await scenario.Find<OrganizationRecord>("44021"))!.IsRemoved.Should().BeTrue();
     }
 
+    // The inwinning is the first this read model hears of a road node, and its type only follows.
     [Fact]
-    public async Task ARoadNodeGoesFromV1ToV2AndKeepsItsTypeUntilItChanges()
+    public async Task ARoadNodeStartsWhenItIsMigratedAndGetsItsTypeAfterwards()
     {
         var scenario = Scenario();
 
-        await scenario.GivenAsync(new ImportedRoadNode
-        {
-            RoadNodeId = 1,
-            Geometry = _testData.Segment1StartNodeAdded.Geometry,
-            Type = RoadNodeType.EndNode,
-            Version = 1,
-            Origin = null!,
-            When = default,
-            Provenance = Provenance
-        });
+        await scenario.GivenAsync(
+            new RoadNodeWasMigrated
+            {
+                RoadNodeId = new RoadNodeId(1),
+                Geometry = _testData.Segment1StartNodeAdded.Geometry,
+                Grensknoop = true,
+                Provenance = Provenance
+            },
+            new RoadNodeTypeWasChanged { RoadNodeId = new RoadNodeId(1), Type = RoadNodeTypeV2.Validatieknoop, Provenance = Provenance });
 
-        var imported = await scenario.Find<RoadNodeRecord>(1);
-        imported!.IsV2.Should().BeFalse();
-        imported.Grensknoop.Should().BeNull();
-        imported.TypeId.Should().NotBeNull();
-        imported.Geometry.SRID.Should().Be(3812);
+        var node = await scenario.Find<RoadNodeRecord>(1);
+        node!.Grensknoop.Should().BeTrue();
+        node.Geometry.SRID.Should().Be(3812);
+        node.TypeId.Should().Be(RoadNodeTypeV2.Validatieknoop.Translation.Identifier);
+        node.TypeLabel.Should().Be(RoadNodeTypeV2.Validatieknoop.Translation.Name);
+    }
 
-        await scenario.GivenAsync(new RoadNodeWasMigrated
-        {
-            RoadNodeId = new RoadNodeId(1),
-            Geometry = _testData.Segment1StartNodeAdded.Geometry,
-            Grensknoop = true,
-            Provenance = Provenance
-        });
+    [Fact]
+    public async Task WhatIsNotIngewonnenIsNotStartedByAnEventThatCarriesPartOfIt()
+    {
+        var scenario = Scenario();
 
-        var migrated = await scenario.Find<RoadNodeRecord>(1);
-        migrated!.IsV2.Should().BeTrue();
-        migrated.Grensknoop.Should().BeTrue();
-        migrated.TypeId.Should().Be(imported.TypeId);
+        await scenario.GivenAsync(
+            new RoadNodeTypeWasChanged { RoadNodeId = new RoadNodeId(1), Type = RoadNodeTypeV2.Validatieknoop, Provenance = Provenance },
+            new RoadNodeWasRemovedBecauseOfMigration { RoadNodeId = new RoadNodeId(2), Geometry = _testData.Segment1StartNodeAdded.Geometry, Provenance = Provenance },
+            new GradeSeparatedJunctionWasRemoved { GradeSeparatedJunctionId = new GradeSeparatedJunctionId(1), Provenance = Provenance });
 
-        await scenario.GivenAsync(new RoadNodeTypeWasChanged { RoadNodeId = new RoadNodeId(1), Type = RoadNodeTypeV2.Validatieknoop, Provenance = Provenance });
-
-        var changed = await scenario.Find<RoadNodeRecord>(1);
-        changed!.TypeId.Should().Be(RoadNodeTypeV2.Validatieknoop.Translation.Identifier);
-        changed.TypeLabel.Should().Be(RoadNodeTypeV2.Validatieknoop.Translation.Name);
+        (await scenario.Query<RoadNodeRecord>()).Should().BeEmpty();
+        (await scenario.Query<GradeSeparatedJunctionRecord>()).Should().BeEmpty();
     }
 
     [Fact]
@@ -148,42 +141,31 @@ public class IntegrationV2ProjectionTests
     }
 
     [Fact]
-    public async Task AV1GradeSeparatedJunctionMayLackAGeometryAndBecomesV2WhenMigrated()
+    public async Task AGradeSeparatedJunctionStartsWhenItIsMigratedAndGetsItsGeometryAfterwards()
     {
         var scenario = Scenario();
-
-        await scenario.GivenAsync(new ImportedGradeSeparatedJunction
-        {
-            Id = 1,
-            LowerRoadSegmentId = 10,
-            UpperRoadSegmentId = 20,
-            Type = GradeSeparatedJunctionType.Bridge,
-            Geometry = null,
-            Origin = null!,
-            When = default,
-            Provenance = Provenance
-        });
-
-        var imported = await scenario.Find<GradeSeparatedJunctionRecord>(1);
-        imported!.IsV2.Should().BeFalse();
-        imported.Geometry.Should().BeNull();
-        imported.TypeId.Should().NotBeNull();
+        var id = new GradeSeparatedJunctionId(1);
+        var geometry = _testData.Fixture.Create<GradeJunctionWasAdded>().Geometry;
 
         await scenario.GivenAsync(new GradeSeparatedJunctionWasMigrated
         {
-            GradeSeparatedJunctionId = new GradeSeparatedJunctionId(1),
+            GradeSeparatedJunctionId = id,
             LowerRoadSegmentId = new RoadSegmentId(11),
             UpperRoadSegmentId = new RoadSegmentId(21),
-            Type = GradeSeparatedJunctionTypeV2.ByIdentifier[imported.TypeId!.Value],
+            Type = GradeSeparatedJunctionTypeV2.ByIdentifier[1],
             Provenance = Provenance
         });
+        (await scenario.Find<GradeSeparatedJunctionRecord>(1))!.Geometry.Should().BeNull();
 
-        var migrated = await scenario.Find<GradeSeparatedJunctionRecord>(1);
-        migrated!.IsV2.Should().BeTrue();
-        migrated.LowerRoadSegmentId.Should().Be(11);
-        migrated.UpperRoadSegmentId.Should().Be(21);
+        await scenario.GivenAsync(new GradeSeparatedJunctionGeometryWasChanged { GradeSeparatedJunctionId = id, Geometry = geometry, Provenance = Provenance });
 
-        await scenario.GivenAsync(new GradeSeparatedJunctionWasRemoved { GradeSeparatedJunctionId = new GradeSeparatedJunctionId(1), Provenance = Provenance });
+        var junction = await scenario.Find<GradeSeparatedJunctionRecord>(1);
+        junction!.LowerRoadSegmentId.Should().Be(11);
+        junction.UpperRoadSegmentId.Should().Be(21);
+        junction.TypeId.Should().Be(1);
+        junction.Geometry!.SRID.Should().Be(3812);
+
+        await scenario.GivenAsync(new GradeSeparatedJunctionWasRemoved { GradeSeparatedJunctionId = id, Provenance = Provenance });
 
         (await scenario.Find<GradeSeparatedJunctionRecord>(1))!.IsRemoved.Should().BeTrue();
     }

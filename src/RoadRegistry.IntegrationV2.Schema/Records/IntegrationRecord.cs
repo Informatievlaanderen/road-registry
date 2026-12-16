@@ -22,17 +22,21 @@ public abstract class IntegrationRecord
     public string CreatedOnAsString { get; private set; } = null!;
     public DateTimeOffset CreatedOnTimestamp { get; private set; }
 
-    public void SetCreatedOn(ProvenanceData provenance)
+    public void SetCreatedOn(ProvenanceData provenance) => SetCreatedOn(provenance.Timestamp);
+
+    public void SetCreatedOn(Instant timestamp)
     {
-        CreatedOnTimestamp = provenance.Timestamp.ToDateTimeOffset();
-        CreatedOnAsString = ToBelgianString(provenance.Timestamp);
+        CreatedOnTimestamp = timestamp.ToDateTimeOffset();
+        CreatedOnAsString = ToBelgianString(timestamp);
     }
 
-    public void SetVersion(ProvenanceData provenance)
+    public void SetVersion(ProvenanceData provenance) => SetVersion(provenance.Timestamp, provenance.Operator);
+
+    public void SetVersion(Instant timestamp, string? organizationId)
     {
-        VersionTimestamp = provenance.Timestamp.ToDateTimeOffset();
-        VersionAsString = ToBelgianString(provenance.Timestamp);
-        OrganizationId = provenance.Operator;
+        VersionTimestamp = timestamp.ToDateTimeOffset();
+        VersionAsString = ToBelgianString(timestamp);
+        OrganizationId = organizationId;
     }
 
     private static string ToBelgianString(Instant timestamp)
@@ -41,16 +45,17 @@ public abstract class IntegrationRecord
     }
 }
 
-internal static class IntegrationRecordConfiguration
+public static class IntegrationRecordConfiguration
 {
-    // Everything is stored in Lambert 2008. The column enforces it: one geometry in another SRID makes every spatial
+    // V2 is stored in Lambert 2008, V1 in Lambert 72. The column enforces it: one geometry in another SRID makes every spatial
     // query over the table fail (GAWR-7880).
     public const string GeometryColumnType = "geometry(Geometry,3812)";
+    public const string GeometryColumnTypeV1 = "geometry(Geometry,31370)";
 
-    public static void ConfigureIntegrationRecord<T>(this EntityTypeBuilder<T> b, string tableName)
+    public static void ConfigureIntegrationRecord<T>(this EntityTypeBuilder<T> b, string tableName, string schema = WellKnownSchemas.IntegrationV2Schema)
         where T : IntegrationRecord
     {
-        b.ToTable(tableName, WellKnownSchemas.IntegrationSchema);
+        b.ToTable(tableName, schema);
 
         b.Property(x => x.IsRemoved).HasColumnName("is_removed").HasDefaultValue(false);
         b.Property(x => x.OrganizationId).HasColumnName("organization_id");

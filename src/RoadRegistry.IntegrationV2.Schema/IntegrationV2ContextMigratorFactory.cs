@@ -15,8 +15,8 @@ public class IntegrationV2ContextMigratorFactory : NpgsqlRunnerDbContextMigratio
     public IntegrationV2ContextMigratorFactory()
         : base(WellKnownConnectionNames.IntegrationProjectionsAdmin, new MigrationHistoryConfiguration
         {
-            Schema = WellKnownSchemas.IntegrationSchema,
-            Table = MigrationTables.IntegrationV2
+            Schema = WellKnownSchemas.IntegrationV2Schema,
+            Table = MigrationTables.Integration
         })
     {
     }

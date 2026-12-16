@@ -18,7 +18,7 @@ public class RoadSegmentEuropeanRoadRecordConfiguration : IEntityTypeConfigurati
 {
     public void Configure(EntityTypeBuilder<RoadSegmentEuropeanRoadRecord> b)
     {
-        b.ConfigureRoadNumber("road_segment_european_road_attribute_latest_items_v2");
+        b.ConfigureRoadNumber("road_segment_european_road_attribute_latest_items");
     }
 }
 
@@ -26,7 +26,7 @@ public class RoadSegmentNationalRoadRecordConfiguration : IEntityTypeConfigurati
 {
     public void Configure(EntityTypeBuilder<RoadSegmentNationalRoadRecord> b)
     {
-        b.ConfigureRoadNumber("road_segment_national_road_attribute_latest_items_v2");
+        b.ConfigureRoadNumber("road_segment_national_road_attribute_latest_items");
     }
 }
 

@@ -7,7 +7,7 @@ using Be.Vlaanderen.Basisregisters.GrAr.Provenance;
 using Microsoft.EntityFrameworkCore;
 using Schema.Records;
 
-internal static class IntegrationV2ProjectionExtensions
+public static class IntegrationV2ProjectionExtensions
 {
     // Upsert, not insert: a replay from before the projection-state position delivers a created event again. The moment
     // of creation is only set on a new row. An object that is created, or collected again, is not removed (anymore).

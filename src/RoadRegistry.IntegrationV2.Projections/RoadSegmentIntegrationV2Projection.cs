@@ -11,7 +11,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using RoadRegistry.Extensions;
 using RoadRegistry.Infrastructure.MartenDb.Projections;
-using RoadRegistry.RoadSegment.Events.V1;
 using RoadRegistry.RoadSegment.Events.V2;
 using RoadRegistry.RoadSegment.ValueObjects;
 using RoadRegistry.ValueObjects;
@@ -27,122 +26,10 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
 
     public RoadSegmentIntegrationV2Projection()
     {
-        // V1
-        // The values are mapped to their V2 equivalent (see V1ToV2), null when there is none. V1 knows no traffic
-        // directions, so a road segment that is not ingewonnen has no rows for them.
-        When<IEvent<ImportedRoadSegment>>((context, e, ct) =>
-            Create(context, e.Data.RoadSegmentId, e.Data.Provenance, segment =>
-            {
-                SetV1(segment, e.Data.Geometry, e.Data.Status, e.Data.GeometryDrawMethod, e.Data.StartNodeId, e.Data.EndNodeId,
-                    e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction,
-                    e.Data.Surfaces.Select(x => (x.FromPosition, x.ToPosition, x.Type)),
-                    e.Data.LeftSide.StreetNameId, e.Data.RightSide.StreetNameId, e.Data.MaintenanceAuthority.Code);
-                SetRoads(segment,
-                    e.Data.PartOfEuropeanRoads.Select(x => EuropeanRoadNumber.Parse(x.Number)),
-                    e.Data.PartOfNationalRoads.Select(x => NationalRoadNumber.Parse(x.Number)),
-                    e.Data.Provenance);
-            }, ct));
-
-        When<IEvent<RoadSegmentAdded>>((context, e, ct) =>
-            Create(context, e.Data.RoadSegmentId, e.Data.Provenance, segment =>
-            {
-                SetV1(segment, e.Data.Geometry, e.Data.Status, e.Data.GeometryDrawMethod, e.Data.StartNodeId, e.Data.EndNodeId,
-                    e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction,
-                    e.Data.Surfaces.Select(x => (x.FromPosition, x.ToPosition, x.Type)),
-                    e.Data.LeftSide.StreetNameId, e.Data.RightSide.StreetNameId, e.Data.MaintenanceAuthority.Code);
-                SetRoads(segment, [], [], e.Data.Provenance);
-            }, ct));
-
-        // The road numbers have events of their own.
-        When<IEvent<RoadSegmentModified>>((context, e, ct) =>
-            Create(context, e.Data.RoadSegmentId, e.Data.Provenance, segment =>
-                SetV1(segment, e.Data.Geometry, e.Data.Status, e.Data.GeometryDrawMethod, e.Data.StartNodeId, e.Data.EndNodeId,
-                    e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction,
-                    e.Data.Surfaces.Select(x => (x.FromPosition, x.ToPosition, x.Type)),
-                    e.Data.LeftSide.StreetNameId, e.Data.RightSide.StreetNameId, e.Data.MaintenanceAuthority.Code), ct));
-
-        When<IEvent<RoadSegmentAttributesModified>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId, e.Data.Provenance, segment =>
-            {
-                var length = segment.Geometry.Length;
-
-                if (e.Data.Status is not null)
-                {
-                    var method = segment.MethodId is not null
-                        ? RoadSegmentGeometryDrawMethodV2.ByIdentifier.GetValueOrDefault(segment.MethodId.Value)
-                        : null;
-                    SetStatus(segment, V1ToV2.Status(e.Data.Status, method!));
-                }
-                if (e.Data.Morphology is not null)
-                {
-                    SetV1Morphology(segment, e.Data.Morphology, length);
-                }
-                if (e.Data.Category is not null)
-                {
-                    SetV1Category(segment, e.Data.Category, length);
-                }
-                if (e.Data.AccessRestriction is not null)
-                {
-                    SetV1AccessRestriction(segment, e.Data.AccessRestriction, length);
-                }
-                if (e.Data.Surfaces is not null)
-                {
-                    SetV1Surfaces(segment, e.Data.Surfaces.Select(x => (x.FromPosition, x.ToPosition, x.Type)), length);
-                }
-                if (e.Data.MaintenanceAuthority is not null)
-                {
-                    SetV1Maintainer(segment, e.Data.MaintenanceAuthority.Code, length);
-                }
-                ChangeV1StreetNames(segment, e.Data.LeftSide?.StreetNameId, e.Data.RightSide?.StreetNameId, length);
-            }, ct));
-
-        When<IEvent<RoadSegmentGeometryModified>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId, e.Data.Provenance, segment =>
-            {
-                SetGeometry(segment, e.Data.Geometry);
-
-                // Apart from the surfaces, which the event carries, every V1 value holds for the whole road segment.
-                var length = segment.Geometry.Length;
-                SetV1Surfaces(segment, e.Data.Surfaces.Select(x => (x.FromPosition, x.ToPosition, x.Type)), length);
-                foreach (var attribute in segment.Morphologies
-                             .Concat<RoadSegmentAttributeRecord>(segment.Categories)
-                             .Concat(segment.AccessRestrictions)
-                             .Concat(segment.StreetNames)
-                             .Concat(segment.Maintainers))
-                {
-                    attribute.ToPosition = length;
-                }
-            }, ct));
-
-        When<IEvent<RoadSegmentStreetNamesChanged>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId, e.Data.Provenance, segment =>
-                ChangeV1StreetNames(segment, e.Data.LeftSideStreetNameId, e.Data.RightSideStreetNameId, segment.Geometry.Length), ct));
-
-        When<IEvent<RoadSegmentRemoved>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId, e.Data.Provenance, segment => Remove(segment, e.Data.Provenance), ct));
-
-        // Does not remove the road segment: in the old system it moved to another SqlStreamStore stream when its
-        // geometry stopped being outlined, and only the outlined variant was removed.
-        When<IEvent<OutlinedRoadSegmentRemoved>>((_, _, _) => Task.CompletedTask);
-
-        When<IEvent<RoadSegmentAddedToEuropeanRoad>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId, segment => AddRoad(segment.EuropeanRoads, EuropeanRoadNumber.Parse(e.Data.Number).ToString(), e.Data.Provenance), ct));
-        When<IEvent<RoadSegmentRemovedFromEuropeanRoad>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId, segment => RemoveRoad(segment.EuropeanRoads, EuropeanRoadNumber.Parse(e.Data.Number).ToString(), e.Data.Provenance), ct));
-        When<IEvent<RoadSegmentAddedToNationalRoad>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId, segment => AddRoad(segment.NationalRoads, NationalRoadNumber.Parse(e.Data.Number).ToString(), e.Data.Provenance), ct));
-        When<IEvent<RoadSegmentRemovedFromNationalRoad>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId, segment => RemoveRoad(segment.NationalRoads, NationalRoadNumber.Parse(e.Data.Number).ToString(), e.Data.Provenance), ct));
-
-        // V2 has no numbered roads.
-        When<IEvent<RoadSegmentAddedToNumberedRoad>>((_, _, _) => Task.CompletedTask);
-        When<IEvent<RoadSegmentRemovedFromNumberedRoad>>((_, _, _) => Task.CompletedTask);
-
-        // V2
         When<IEvent<RoadSegmentWasAdded>>((context, e, ct) =>
             Create(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
             {
-                SetV2(segment, e.Data.Geometry, e.Data.Status, e.Data.GeometryDrawMethod, e.Data.StartNodeId, e.Data.EndNodeId);
+                SetRoadSegment(segment, e.Data.Geometry, e.Data.Status, e.Data.GeometryDrawMethod, e.Data.StartNodeId, e.Data.EndNodeId);
                 SetAttributes(segment, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.SurfaceType, e.Data.StreetNameId,
                     e.Data.MaintenanceAuthorityId, e.Data.CarTrafficDirection, e.Data.BikeTrafficDirection, e.Data.PedestrianTrafficDirection);
                 SetRoads(segment, e.Data.EuropeanRoadNumbers, e.Data.NationalRoadNumbers, e.Data.Provenance);
@@ -151,7 +38,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         When<IEvent<RoadSegmentWasMigrated>>((context, e, ct) =>
             Create(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
             {
-                SetV2(segment, e.Data.Geometry, e.Data.Status, e.Data.GeometryDrawMethod, e.Data.StartNodeId, e.Data.EndNodeId);
+                SetRoadSegment(segment, e.Data.Geometry, e.Data.Status, e.Data.GeometryDrawMethod, e.Data.StartNodeId, e.Data.EndNodeId);
                 SetAttributes(segment, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.SurfaceType, e.Data.StreetNameId,
                     e.Data.MaintenanceAuthorityId, e.Data.CarTrafficDirection, e.Data.BikeTrafficDirection, e.Data.PedestrianTrafficDirection);
                 SetRoads(segment, e.Data.EuropeanRoadNumbers, e.Data.NationalRoadNumbers, e.Data.Provenance);
@@ -160,7 +47,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         When<IEvent<RoadSegmentWasMerged>>((context, e, ct) =>
             Create(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
             {
-                SetV2(segment, e.Data.Geometry, e.Data.Status, e.Data.GeometryDrawMethod, e.Data.StartNodeId, e.Data.EndNodeId);
+                SetRoadSegment(segment, e.Data.Geometry, e.Data.Status, e.Data.GeometryDrawMethod, e.Data.StartNodeId, e.Data.EndNodeId);
                 SetAttributes(segment, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.SurfaceType, e.Data.StreetNameId,
                     e.Data.MaintenanceAuthorityId, e.Data.CarTrafficDirection, e.Data.BikeTrafficDirection, e.Data.PedestrianTrafficDirection);
                 SetRoads(segment, e.Data.EuropeanRoadNumbers, e.Data.NationalRoadNumbers, e.Data.Provenance);
@@ -169,7 +56,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         When<IEvent<OutlinedRoadSegmentWasAdded>>((context, e, ct) =>
             Create(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
             {
-                SetV2(segment, e.Data.Geometry, e.Data.Status, RoadSegmentGeometryDrawMethodV2.Ingeschetst, null, null);
+                SetRoadSegment(segment, e.Data.Geometry, e.Data.Status, RoadSegmentGeometryDrawMethodV2.Ingeschetst, null, null);
                 SetAttributes(segment, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.SurfaceType, e.Data.StreetNameId,
                     e.Data.MaintenanceAuthorityId, e.Data.CarTrafficDirection, e.Data.BikeTrafficDirection, e.Data.PedestrianTrafficDirection);
                 SetRoads(segment, [], [], e.Data.Provenance);
@@ -240,11 +127,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         When<IEvent<RoadSegmentWasRemoved>>((context, e, ct) =>
             Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment => Remove(segment, e.Data.Provenance), ct));
         When<IEvent<RoadSegmentWasRemovedBecauseOfMigration>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
-            {
-                segment.IsV2 = true;
-                Remove(segment, e.Data.Provenance);
-            }, ct));
+            RemoveIfPresent(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, ct));
 
         // Nothing to do: the RoadSegmentWasMigrated that follows the correction takes the removal back.
         When<IEvent<RoadSegmentRemovalWasCorrectedBecauseOfMigration>>((_, _, _) => Task.CompletedTask);
@@ -361,6 +244,17 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         write(segment);
     }
 
+    // A road segment that was not ingewonnen before has no row here to flag, which is as it should be.
+    private async Task RemoveIfPresent(IntegrationV2Context context, int id, ProvenanceData provenance, CancellationToken ct)
+    {
+        var segment = await Find(context, id, ct);
+        if (segment is not null)
+        {
+            Remove(segment, provenance);
+            segment.SetVersion(provenance);
+        }
+    }
+
     // Becomes part of the network: the event carries the road segment as it was realized.
     private Task Connect(IntegrationV2Context context, IRoadSegmentWasConnectedEvent e, CancellationToken ct)
     {
@@ -403,9 +297,8 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         SetRoads(segment, [], [], provenance);
     }
 
-    private static void SetV2(RoadSegmentRecord segment, RoadSegmentGeometry geometry, RoadSegmentStatusV2 status, RoadSegmentGeometryDrawMethodV2 method, RoadNodeId? startNodeId, RoadNodeId? endNodeId)
+    private static void SetRoadSegment(RoadSegmentRecord segment, RoadSegmentGeometry geometry, RoadSegmentStatusV2 status, RoadSegmentGeometryDrawMethodV2 method, RoadNodeId? startNodeId, RoadNodeId? endNodeId)
     {
-        segment.IsV2 = true;
         SetGeometry(segment, geometry);
         SetStatus(segment, status);
         SetMethod(segment, method);
@@ -417,16 +310,16 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         segment.SetGeometry(geometry.EnsureLambert08().RoundToCm().Value.Force2D());
     }
 
-    private static void SetStatus(RoadSegmentRecord segment, RoadSegmentStatusV2? status)
+    private static void SetStatus(RoadSegmentRecord segment, RoadSegmentStatusV2 status)
     {
-        segment.StatusId = status?.Translation.Identifier;
-        segment.StatusLabel = status?.Translation.Name;
+        segment.StatusId = status.Translation.Identifier;
+        segment.StatusLabel = status.Translation.Name;
     }
 
-    private static void SetMethod(RoadSegmentRecord segment, RoadSegmentGeometryDrawMethodV2? method)
+    private static void SetMethod(RoadSegmentRecord segment, RoadSegmentGeometryDrawMethodV2 method)
     {
-        segment.MethodId = method?.Translation.Identifier;
-        segment.MethodLabel = method?.Translation.Name;
+        segment.MethodId = method.Translation.Identifier;
+        segment.MethodLabel = method.Translation.Name;
     }
 
     private static void SetNodes(RoadSegmentRecord segment, RoadNodeId? startNodeId, RoadNodeId? endNodeId)
@@ -599,145 +492,6 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         {
             road.IsRemoved = true;
             road.SetVersion(provenance);
-        }
-    }
-
-    private static void SetV1(RoadSegmentRecord segment, RoadSegmentGeometry geometry, string status, string method, int startNodeId, int endNodeId,
-        string morphology, string category, string accessRestriction, IEnumerable<(double From, double To, string Type)> surfaces,
-        int? leftStreetNameId, int? rightStreetNameId, string maintainer)
-    {
-        var v2Method = V1ToV2.Method(method);
-
-        segment.IsV2 = false;
-        SetGeometry(segment, geometry);
-        SetMethod(segment, v2Method);
-        SetStatus(segment, V1ToV2.Status(status, v2Method!));
-        // 0 is "no road node" in V1.
-        segment.StartNodeId = startNodeId > 0 ? startNodeId : null;
-        segment.EndNodeId = endNodeId > 0 ? endNodeId : null;
-
-        var length = segment.Geometry.Length;
-        SetV1Morphology(segment, morphology, length);
-        SetV1Category(segment, category, length);
-        SetV1AccessRestriction(segment, accessRestriction, length);
-        SetV1Surfaces(segment, surfaces, length);
-        SetV1StreetNames(segment, leftStreetNameId, rightStreetNameId, length);
-        SetV1Maintainer(segment, maintainer, length);
-        segment.TrafficDirections.Clear();
-    }
-
-    private static void SetV1Morphology(RoadSegmentRecord segment, string value, double length)
-    {
-        var morphology = V1ToV2.Morphology(value);
-        segment.Morphologies.Clear();
-        segment.Morphologies.Add(new RoadSegmentMorphologyRecord
-        {
-            ToPosition = length,
-            MorphologyId = morphology?.Translation.Identifier,
-            MorphologyLabel = morphology?.Translation.Name
-        });
-    }
-
-    private static void SetV1Category(RoadSegmentRecord segment, string value, double length)
-    {
-        var category = V1ToV2.Category(value);
-        segment.Categories.Clear();
-        segment.Categories.Add(new RoadSegmentCategoryRecord
-        {
-            ToPosition = length,
-            CategoryId = category?.Translation.Identifier,
-            CategoryLabel = category?.Translation.Name
-        });
-    }
-
-    private static void SetV1AccessRestriction(RoadSegmentRecord segment, string value, double length)
-    {
-        var accessRestriction = V1ToV2.AccessRestriction(value);
-        segment.AccessRestrictions.Clear();
-        segment.AccessRestrictions.Add(new RoadSegmentAccessRestrictionRecord
-        {
-            ToPosition = length,
-            AccessRestrictionId = accessRestriction?.Translation.Identifier,
-            AccessRestrictionLabel = accessRestriction?.Translation.Name
-        });
-    }
-
-    // The last surface runs to the end of the geometry as it is stored, whose length differs slightly from the V1 one.
-    private static void SetV1Surfaces(RoadSegmentRecord segment, IEnumerable<(double From, double To, string Type)> values, double length)
-    {
-        segment.Surfaces.Clear();
-        foreach (var (from, to, type) in values.OrderBy(x => x.From))
-        {
-            var surfaceType = V1ToV2.SurfaceType(type);
-            segment.Surfaces.Add(new RoadSegmentSurfaceRecord
-            {
-                FromPosition = from,
-                ToPosition = to,
-                SurfaceTypeId = surfaceType?.Translation.Identifier,
-                SurfaceTypeLabel = surfaceType?.Translation.Name
-            });
-        }
-        if (segment.Surfaces.Count > 0)
-        {
-            segment.Surfaces[^1].ToPosition = length;
-        }
-    }
-
-    private static void SetV1Maintainer(RoadSegmentRecord segment, string code, double length)
-    {
-        segment.Maintainers.Clear();
-        segment.Maintainers.Add(new RoadSegmentMaintainerRecord
-        {
-            ToPosition = length,
-            SideId = RoadSegmentAttributeSide.Beide.Translation.Identifier,
-            SideLabel = RoadSegmentAttributeSide.Beide.Translation.Name,
-            MaintainerId = code
-        });
-    }
-
-    private static void SetV1StreetNames(RoadSegmentRecord segment, int? left, int? right, double length)
-    {
-        var leftId = left ?? StreetNameLocalId.NotApplicable.ToInt32();
-        var rightId = right ?? StreetNameLocalId.NotApplicable.ToInt32();
-
-        segment.StreetNames.Clear();
-        if (leftId == rightId)
-        {
-            Add(RoadSegmentAttributeSide.Beide, leftId);
-        }
-        else
-        {
-            Add(RoadSegmentAttributeSide.Links, leftId);
-            Add(RoadSegmentAttributeSide.Rechts, rightId);
-        }
-
-        void Add(RoadSegmentAttributeSide side, int streetNameId)
-        {
-            segment.StreetNames.Add(new RoadSegmentStreetNameRecord
-            {
-                ToPosition = length,
-                SideId = side.Translation.Identifier,
-                SideLabel = side.Translation.Name,
-                StreetNameId = streetNameId
-            });
-        }
-    }
-
-    // Null is a side that does not change.
-    private static void ChangeV1StreetNames(RoadSegmentRecord segment, int? left, int? right, double length)
-    {
-        if (left is null && right is null)
-        {
-            return;
-        }
-
-        SetV1StreetNames(segment, left ?? Current(RoadSegmentAttributeSide.Links), right ?? Current(RoadSegmentAttributeSide.Rechts), length);
-
-        int? Current(RoadSegmentAttributeSide side)
-        {
-            return segment.StreetNames
-                .FirstOrDefault(x => x.SideId == side.Translation.Identifier || x.SideId == RoadSegmentAttributeSide.Beide.Translation.Identifier)
-                ?.StreetNameId;
         }
     }
 }
