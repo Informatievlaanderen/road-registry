@@ -7,7 +7,6 @@ using AutoFixture;
 using Be.Vlaanderen.Basisregisters.GrAr.Provenance;
 using FluentAssertions;
 using JasperFx.Events;
-using Microsoft.EntityFrameworkCore;
 using RoadRegistry.Infrastructure.MartenDb.Projections;
 using RoadRegistry.IntegrationV2.Projections;
 using RoadRegistry.IntegrationV2.Schema.Records;
@@ -76,16 +75,17 @@ public class RoadSegmentIntegrationV2ProjectionTests
         segment.VersionTimestamp.Should().Be(added.Provenance.Timestamp.ToDateTimeOffset());
         segment.VersionAsString.Should().NotBeNullOrEmpty();
 
-        segment.Morphologies.Should().HaveCount(added.Morphology.Values.Count);
-        segment.Categories.Should().HaveCount(added.Category.Values.Count);
-        segment.AccessRestrictions.Should().HaveCount(added.AccessRestriction.Values.Count);
-        segment.Surfaces.Should().HaveCount(added.SurfaceType.Values.Count);
-        segment.StreetNames.Select(x => x.StreetNameId).Should().BeEquivalentTo(added.StreetNameId.Values.Select(x => x.Value.ToInt32()));
-        segment.Maintainers.Select(x => x.MaintainerId).Should().BeEquivalentTo(added.MaintenanceAuthorityId.Values.Select(x => x.Value.ToString()));
-        segment.TrafficDirections.Select(x => x.TrafficType).Distinct().Should().BeEquivalentTo(
-            RoadSegmentTrafficDirectionRecord.Car, RoadSegmentTrafficDirectionRecord.Bike, RoadSegmentTrafficDirectionRecord.Pedestrian);
-        segment.EuropeanRoads.Select(x => x.Number).Should().BeEquivalentTo(added.EuropeanRoadNumbers.Select(x => x.ToString()));
-        segment.NationalRoads.Select(x => x.Number).Should().BeEquivalentTo(added.NationalRoadNumbers.Select(x => x.ToString()));
+        segment.DynamicAttributes.Morphologies.Should().HaveCount(added.Morphology.Values.Count);
+        segment.DynamicAttributes.Categories.Should().HaveCount(added.Category.Values.Count);
+        segment.DynamicAttributes.AccessRestrictions.Should().HaveCount(added.AccessRestriction.Values.Count);
+        segment.DynamicAttributes.Surfaces.Should().HaveCount(added.SurfaceType.Values.Count);
+        segment.DynamicAttributes.StreetNames.Select(x => x.StreetNameId).Should().BeEquivalentTo(added.StreetNameId.Values.Select(x => x.Value.ToInt32()));
+        segment.DynamicAttributes.Maintainers.Select(x => x.MaintainerId).Should().BeEquivalentTo(added.MaintenanceAuthorityId.Values.Select(x => x.Value.ToString()));
+        segment.DynamicAttributes.CarTrafficDirections.Should().HaveCount(added.CarTrafficDirection.Values.Count);
+        segment.DynamicAttributes.BikeTrafficDirections.Should().HaveCount(added.BikeTrafficDirection.Values.Count);
+        segment.DynamicAttributes.PedestrianTrafficDirections.Should().HaveCount(added.PedestrianTrafficDirection.Values.Count);
+        segment.DynamicAttributes.EuropeanRoads.Should().BeEquivalentTo(added.EuropeanRoadNumbers.Select(x => x.ToString()));
+        segment.DynamicAttributes.NationalRoads.Should().BeEquivalentTo(added.NationalRoadNumbers.Select(x => x.ToString()));
     }
 
     // Only an attribute the event carries is rewritten, also when the road segment was added earlier in the same batch.
@@ -108,16 +108,14 @@ public class RoadSegmentIntegrationV2ProjectionTests
         await Given(scenario, sameBatch, added, changed);
 
         var segment = await Load(scenario);
-        segment.Morphologies.Should().ContainSingle();
-        segment.Categories.Should().HaveCount(added.Category.Values.Count);
-        segment.StreetNames.Should().HaveCount(added.StreetNameId.Values.Count);
-        segment.TrafficDirections.Should().HaveCount(added.CarTrafficDirection.Values.Count + added.BikeTrafficDirection.Values.Count + added.PedestrianTrafficDirection.Values.Count);
+        segment.DynamicAttributes.Morphologies.Should().ContainSingle();
+        segment.DynamicAttributes.Categories.Should().HaveCount(added.Category.Values.Count);
+        segment.DynamicAttributes.StreetNames.Should().HaveCount(added.StreetNameId.Values.Count);
+        segment.DynamicAttributes.CarTrafficDirections.Should().HaveCount(added.CarTrafficDirection.Values.Count);
+        segment.DynamicAttributes.EuropeanRoads.Should().HaveCount(added.EuropeanRoadNumbers.Count);
         segment.StatusId.Should().Be(added.Status.Translation.Identifier);
         segment.CreatedOnTimestamp.Should().Be(Provenance.Timestamp.ToDateTimeOffset());
         segment.VersionTimestamp.Should().Be(LaterProvenance.Timestamp.ToDateTimeOffset());
-
-        // What was replaced is gone, not left behind without a road segment.
-        (await scenario.Query<RoadSegmentMorphologyRecord>()).Should().ContainSingle();
     }
 
     // A replay from before the projection-state position delivers the created event again.
@@ -133,9 +131,7 @@ public class RoadSegmentIntegrationV2ProjectionTests
         await twice.GivenAsync(_testData.Segment1Added);
         await twice.GivenAsync(_testData.Segment1Added);
 
-        (await twice.Query<RoadSegmentStreetNameRecord>()).Should().HaveSameCount(await once.Query<RoadSegmentStreetNameRecord>());
-        (await twice.Query<RoadSegmentTrafficDirectionRecord>()).Should().HaveSameCount(await once.Query<RoadSegmentTrafficDirectionRecord>());
-        (await twice.Query<RoadSegmentEuropeanRoadRecord>()).Should().HaveSameCount(await once.Query<RoadSegmentEuropeanRoadRecord>());
+        (await Load(twice)).DynamicAttributes.ToJson().Should().Be((await Load(once)).DynamicAttributes.ToJson());
     }
 
     [Fact]
@@ -151,13 +147,13 @@ public class RoadSegmentIntegrationV2ProjectionTests
     }
 
     // The suspicious case "straatnaam zonder wegsegment" counts a removed road segment as linked to its street names,
-    // so those rows have to survive the removal.
+    // so those have to survive the removal.
     [Theory]
     [InlineData(true, true)]
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(false, false)]
-    public async Task WhenRoadSegmentWasRemoved_ThenItIsFlaggedAndKeepsItsStreetNames(bool prefetchBatches, bool sameBatch)
+    public async Task WhenRoadSegmentWasRemoved_ThenItIsFlaggedAndKeepsItsAttributes(bool prefetchBatches, bool sameBatch)
     {
         var scenario = Scenario(prefetchBatches);
         var added = _testData.Segment1Added;
@@ -167,9 +163,9 @@ public class RoadSegmentIntegrationV2ProjectionTests
         var segment = await Load(scenario);
         segment.IsRemoved.Should().BeTrue();
         segment.VersionTimestamp.Should().Be(LaterProvenance.Timestamp.ToDateTimeOffset());
-        segment.StreetNames.Select(x => x.StreetNameId).Should().BeEquivalentTo(added.StreetNameId.Values.Select(x => x.Value.ToInt32()));
-        segment.EuropeanRoads.Should().NotBeEmpty().And.OnlyContain(x => x.IsRemoved);
-        segment.NationalRoads.Should().NotBeEmpty().And.OnlyContain(x => x.IsRemoved);
+        segment.DynamicAttributes.StreetNames.Select(x => x.StreetNameId).Should().BeEquivalentTo(added.StreetNameId.Values.Select(x => x.Value.ToInt32()));
+        segment.DynamicAttributes.EuropeanRoads.Should().HaveCount(added.EuropeanRoadNumbers.Count);
+        segment.DynamicAttributes.NationalRoads.Should().HaveCount(added.NationalRoadNumbers.Count);
     }
 
     [Theory]
@@ -192,7 +188,7 @@ public class RoadSegmentIntegrationV2ProjectionTests
 
         var segment = await Load(scenario);
         segment.IsRemoved.Should().BeTrue();
-        segment.StreetNames.Should().OnlyContain(x => x.StreetNameId == StreetNameLocalId.NotApplicable.ToInt32());
+        segment.DynamicAttributes.StreetNames.Should().OnlyContain(x => x.StreetNameId == StreetNameLocalId.NotApplicable.ToInt32());
     }
 
     public static TheoryData<string> AllStatusChanges()
@@ -246,18 +242,35 @@ public class RoadSegmentIntegrationV2ProjectionTests
         await AssertHistorized(scenario);
     }
 
+    // The road numbers have no version of their own, so it is the road segment that changes.
     [Fact]
-    public async Task WhenAEuropeanRoadIsRemovedAndAddedAgain_ThenItsRowIsReused()
+    public async Task WhenARoadNumberIsRemovedAndAdded_ThenTheListAndTheVersionFollow()
     {
         var scenario = Scenario();
-        var number = _testData.Segment1Added.EuropeanRoadNumbers.Single();
+        var id = new RoadSegmentId(1);
+        var european = _testData.Segment1Added.EuropeanRoadNumbers.Single();
+        var national = _testData.Segment1Added.NationalRoadNumbers.First();
 
         await scenario.GivenAsync(_testData.Segment1Added);
-        await scenario.GivenAsync(new RoadSegmentWasRemovedFromEuropeanRoad { RoadSegmentId = new RoadSegmentId(1), Number = number, Provenance = Provenance });
-        (await Load(scenario)).EuropeanRoads.Should().ContainSingle().Which.IsRemoved.Should().BeTrue();
+        await scenario.GivenAsync(
+            new RoadSegmentWasRemovedFromEuropeanRoad { RoadSegmentId = id, Number = european, Provenance = LaterProvenance },
+            new RoadSegmentWasRemovedFromNationalRoad { RoadSegmentId = id, Number = national, Provenance = LaterProvenance });
 
-        await scenario.GivenAsync(new RoadSegmentWasAddedToEuropeanRoad { RoadSegmentId = new RoadSegmentId(1), Number = number, Provenance = Provenance });
-        (await Load(scenario)).EuropeanRoads.Should().ContainSingle().Which.IsRemoved.Should().BeFalse();
+        var removed = await Load(scenario);
+        removed.DynamicAttributes.EuropeanRoads.Should().BeEmpty();
+        removed.DynamicAttributes.NationalRoads.Should().NotContain(national.ToString());
+        removed.DynamicAttributes.StreetNames.Should().NotBeEmpty();
+        removed.VersionTimestamp.Should().Be(LaterProvenance.Timestamp.ToDateTimeOffset());
+
+        // Twice, because a replay delivers it again.
+        await scenario.GivenAsync(
+            new RoadSegmentWasAddedToEuropeanRoad { RoadSegmentId = id, Number = european, Provenance = LaterProvenance },
+            new RoadSegmentWasAddedToEuropeanRoad { RoadSegmentId = id, Number = european, Provenance = LaterProvenance },
+            new RoadSegmentWasAddedToNationalRoad { RoadSegmentId = id, Number = national, Provenance = LaterProvenance });
+
+        var added = await Load(scenario);
+        added.DynamicAttributes.EuropeanRoads.Should().Equal(european.ToString());
+        added.DynamicAttributes.NationalRoads.Should().Contain(national.ToString());
     }
 
     [Theory]
@@ -283,10 +296,10 @@ public class RoadSegmentIntegrationV2ProjectionTests
 
         var segment = await Load(scenario);
         segment.StatusId.Should().Be(added.Status.Translation.Identifier);
-        segment.TrafficDirections.Should().NotBeEmpty();
-        segment.StreetNames.Should().HaveCount(added.StreetNameId.Values.Count);
-        segment.Maintainers.Should().HaveCount(added.MaintenanceAuthorityId.Values.Count);
-        segment.EuropeanRoads.Should().HaveCount(added.EuropeanRoadNumbers.Count);
+        segment.DynamicAttributes.CarTrafficDirections.Should().NotBeEmpty();
+        segment.DynamicAttributes.StreetNames.Should().HaveCount(added.StreetNameId.Values.Count);
+        segment.DynamicAttributes.Maintainers.Should().HaveCount(added.MaintenanceAuthorityId.Values.Count);
+        segment.DynamicAttributes.EuropeanRoads.Should().HaveCount(added.EuropeanRoadNumbers.Count);
     }
 
     // Without ever having been ingewonnen there is nothing to flag; once it is, the row is kept and comes back.
@@ -412,21 +425,12 @@ public class RoadSegmentIntegrationV2ProjectionTests
         segment.StatusId.Should().Be(RoadSegmentStatusV2.Gehistoreerd.Translation.Identifier);
         segment.StartNodeId.Should().BeNull();
         segment.EndNodeId.Should().BeNull();
-        segment.Morphologies.Should().NotBeEmpty();
+        segment.DynamicAttributes.Morphologies.Should().NotBeEmpty();
     }
 
     private static async Task<RoadSegmentRecord> Load(IntegrationV2ProjectionScenario scenario)
     {
-        var segments = await scenario.Query<RoadSegmentRecord>(q => q
-            .Include(x => x.Morphologies)
-            .Include(x => x.Categories)
-            .Include(x => x.AccessRestrictions)
-            .Include(x => x.Surfaces)
-            .Include(x => x.StreetNames)
-            .Include(x => x.Maintainers)
-            .Include(x => x.TrafficDirections)
-            .Include(x => x.EuropeanRoads)
-            .Include(x => x.NationalRoads));
+        var segments = await scenario.Query<RoadSegmentRecord>();
         return segments.Should().ContainSingle().Subject;
     }
 }

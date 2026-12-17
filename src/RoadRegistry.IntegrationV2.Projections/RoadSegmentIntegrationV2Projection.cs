@@ -32,7 +32,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
                 SetRoadSegment(segment, e.Data.Geometry, e.Data.Status, e.Data.GeometryDrawMethod, e.Data.StartNodeId, e.Data.EndNodeId);
                 SetAttributes(segment, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.SurfaceType, e.Data.StreetNameId,
                     e.Data.MaintenanceAuthorityId, e.Data.CarTrafficDirection, e.Data.BikeTrafficDirection, e.Data.PedestrianTrafficDirection);
-                SetRoads(segment, e.Data.EuropeanRoadNumbers, e.Data.NationalRoadNumbers, e.Data.Provenance);
+                SetRoads(segment, e.Data.EuropeanRoadNumbers, e.Data.NationalRoadNumbers);
             }, ct));
 
         When<IEvent<RoadSegmentWasMigrated>>((context, e, ct) =>
@@ -41,7 +41,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
                 SetRoadSegment(segment, e.Data.Geometry, e.Data.Status, e.Data.GeometryDrawMethod, e.Data.StartNodeId, e.Data.EndNodeId);
                 SetAttributes(segment, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.SurfaceType, e.Data.StreetNameId,
                     e.Data.MaintenanceAuthorityId, e.Data.CarTrafficDirection, e.Data.BikeTrafficDirection, e.Data.PedestrianTrafficDirection);
-                SetRoads(segment, e.Data.EuropeanRoadNumbers, e.Data.NationalRoadNumbers, e.Data.Provenance);
+                SetRoads(segment, e.Data.EuropeanRoadNumbers, e.Data.NationalRoadNumbers);
             }, ct));
 
         When<IEvent<RoadSegmentWasMerged>>((context, e, ct) =>
@@ -50,7 +50,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
                 SetRoadSegment(segment, e.Data.Geometry, e.Data.Status, e.Data.GeometryDrawMethod, e.Data.StartNodeId, e.Data.EndNodeId);
                 SetAttributes(segment, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.SurfaceType, e.Data.StreetNameId,
                     e.Data.MaintenanceAuthorityId, e.Data.CarTrafficDirection, e.Data.BikeTrafficDirection, e.Data.PedestrianTrafficDirection);
-                SetRoads(segment, e.Data.EuropeanRoadNumbers, e.Data.NationalRoadNumbers, e.Data.Provenance);
+                SetRoads(segment, e.Data.EuropeanRoadNumbers, e.Data.NationalRoadNumbers);
             }, ct));
 
         When<IEvent<OutlinedRoadSegmentWasAdded>>((context, e, ct) =>
@@ -59,7 +59,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
                 SetRoadSegment(segment, e.Data.Geometry, e.Data.Status, RoadSegmentGeometryDrawMethodV2.Ingeschetst, null, null);
                 SetAttributes(segment, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.SurfaceType, e.Data.StreetNameId,
                     e.Data.MaintenanceAuthorityId, e.Data.CarTrafficDirection, e.Data.BikeTrafficDirection, e.Data.PedestrianTrafficDirection);
-                SetRoads(segment, [], [], e.Data.Provenance);
+                SetRoads(segment, [], []);
             }, ct));
 
         // Carries only what changed.
@@ -125,7 +125,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
             Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment => SetStreetNames(segment, e.Data.StreetNameIdAttributeValues), ct));
 
         When<IEvent<RoadSegmentWasRemoved>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment => Remove(segment, e.Data.Provenance), ct));
+            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, Remove, ct));
         When<IEvent<RoadSegmentWasRemovedBecauseOfMigration>>((context, e, ct) =>
             RemoveIfPresent(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, ct));
 
@@ -139,16 +139,20 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
             Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, Retire, ct));
 
         When<IEvent<RoadSegmentWasAddedToEuropeanRoad>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), segment => AddRoad(segment.EuropeanRoads, e.Data.Number.ToString(), e.Data.Provenance), ct));
+            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
+                segment.DynamicAttributes = segment.DynamicAttributes with { EuropeanRoads = With(segment.DynamicAttributes.EuropeanRoads, e.Data.Number.ToString()) }, ct));
         When<IEvent<RoadSegmentWasRemovedFromEuropeanRoad>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), segment => RemoveRoad(segment.EuropeanRoads, e.Data.Number.ToString(), e.Data.Provenance), ct));
+            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
+                segment.DynamicAttributes = segment.DynamicAttributes with { EuropeanRoads = Without(segment.DynamicAttributes.EuropeanRoads, e.Data.Number.ToString()) }, ct));
         When<IEvent<RoadSegmentWasAddedToNationalRoad>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), segment => AddRoad(segment.NationalRoads, e.Data.Number.ToString(), e.Data.Provenance), ct));
+            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
+                segment.DynamicAttributes = segment.DynamicAttributes with { NationalRoads = With(segment.DynamicAttributes.NationalRoads, e.Data.Number.ToString()) }, ct));
         When<IEvent<RoadSegmentWasRemovedFromNationalRoad>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), segment => RemoveRoad(segment.NationalRoads, e.Data.Number.ToString(), e.Data.Provenance), ct));
+            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
+                segment.DynamicAttributes = segment.DynamicAttributes with { NationalRoads = Without(segment.DynamicAttributes.NationalRoads, e.Data.Number.ToString()) }, ct));
     }
 
-    // One set of queries for the whole batch instead of one per event.
+    // One query for the whole batch instead of one per event.
     public async Task PrefetchBatchAsync(IntegrationV2Context context, IReadOnlyList<IEvent> events, CancellationToken cancellationToken)
     {
         // Dropped first: a prefetch that fails halfway must not leave behind a claim that the rows are loaded.
@@ -166,30 +170,14 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
             return;
         }
 
-        await WithEverything(context).Where(x => ids.Contains(x.Id)).LoadAsync(cancellationToken);
+        await context.RoadSegments.Where(x => ids.Contains(x.Id)).LoadAsync(cancellationToken);
 
         _prefetchedContext.SetTarget(context);
         _prefetchedIds = [.. ids];
     }
 
-    private static IQueryable<RoadSegmentRecord> WithEverything(IntegrationV2Context context)
-    {
-        return context.RoadSegments
-            .Include(x => x.Morphologies)
-            .Include(x => x.Categories)
-            .Include(x => x.AccessRestrictions)
-            .Include(x => x.Surfaces)
-            .Include(x => x.StreetNames)
-            .Include(x => x.Maintainers)
-            .Include(x => x.TrafficDirections)
-            .Include(x => x.EuropeanRoads)
-            .Include(x => x.NationalRoads)
-            .AsSplitQuery();
-    }
-
     private async Task<RoadSegmentRecord?> Find(IntegrationV2Context context, int id, CancellationToken ct)
     {
-        // A tracked road segment was either loaded with everything under it or added by this batch.
         var tracked = context.RoadSegments.Local.FindEntry(id)?.Entity;
         if (tracked is not null)
         {
@@ -201,7 +189,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
             return null;
         }
 
-        return await WithEverything(context).SingleOrDefaultAsync(x => x.Id == id, ct);
+        return await context.RoadSegments.SingleOrDefaultAsync(x => x.Id == id, ct);
     }
 
     // For an event that carries the whole road segment. An upsert, because a replay from before the projection-state
@@ -221,17 +209,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         segment.SetVersion(provenance);
     }
 
-    private Task Change(IntegrationV2Context context, int id, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct)
-    {
-        return Change(context, id, segment =>
-        {
-            write(segment);
-            segment.SetVersion(provenance);
-        }, ct);
-    }
-
-    // Without a provenance the version of the road segment is left alone: a road number has a version of its own.
-    private async Task Change(IntegrationV2Context context, int id, Action<RoadSegmentRecord> write, CancellationToken ct)
+    private async Task Change(IntegrationV2Context context, int id, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct)
     {
         var segment = await Find(context, id, ct);
         if (segment is null)
@@ -242,6 +220,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         }
 
         write(segment);
+        segment.SetVersion(provenance);
     }
 
     // A road segment that was not ingewonnen before has no row here to flag, which is as it should be.
@@ -250,7 +229,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         var segment = await Find(context, id, ct);
         if (segment is not null)
         {
-            Remove(segment, provenance);
+            Remove(segment);
             segment.SetVersion(provenance);
         }
     }
@@ -291,10 +270,9 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
 
     // The attributes are kept, the street names among them: the suspicious cases count a removed road segment as linked
     // to its street names.
-    private static void Remove(RoadSegmentRecord segment, ProvenanceData provenance)
+    private static void Remove(RoadSegmentRecord segment)
     {
         segment.IsRemoved = true;
-        SetRoads(segment, [], [], provenance);
     }
 
     private static void SetRoadSegment(RoadSegmentRecord segment, RoadSegmentGeometry geometry, RoadSegmentStatusV2 status, RoadSegmentGeometryDrawMethodV2 method, RoadNodeId? startNodeId, RoadNodeId? endNodeId)
@@ -340,158 +318,105 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         RoadSegmentDynamicAttributeValues<RoadSegmentTrafficDirection>? bike,
         RoadSegmentDynamicAttributeValues<RoadSegmentPedestrianTrafficDirection>? pedestrian)
     {
-        if (morphology is not null)
+        var current = segment.DynamicAttributes;
+        segment.DynamicAttributes = current with
         {
-            segment.Morphologies.Clear();
-            segment.Morphologies.AddRange(Build(morphology, x => new RoadSegmentMorphologyRecord
+            Morphologies = Build(morphology, (x, from, to) => new RoadSegmentMorphologyAttribute
             {
+                FromPosition = from,
+                ToPosition = to,
                 MorphologyId = x.Value.Translation.Identifier,
                 MorphologyLabel = x.Value.Translation.Name
-            }));
-        }
-        if (category is not null)
-        {
-            segment.Categories.Clear();
-            segment.Categories.AddRange(Build(category, x => new RoadSegmentCategoryRecord
+            }) ?? current.Morphologies,
+            Categories = Build(category, (x, from, to) => new RoadSegmentCategoryAttribute
             {
+                FromPosition = from,
+                ToPosition = to,
                 CategoryId = x.Value.Translation.Identifier,
                 CategoryLabel = x.Value.Translation.Name
-            }));
-        }
-        if (accessRestriction is not null)
-        {
-            segment.AccessRestrictions.Clear();
-            segment.AccessRestrictions.AddRange(Build(accessRestriction, x => new RoadSegmentAccessRestrictionRecord
+            }) ?? current.Categories,
+            AccessRestrictions = Build(accessRestriction, (x, from, to) => new RoadSegmentAccessRestrictionAttribute
             {
+                FromPosition = from,
+                ToPosition = to,
                 AccessRestrictionId = x.Value.Translation.Identifier,
                 AccessRestrictionLabel = x.Value.Translation.Name
-            }));
-        }
-        if (surfaceType is not null)
-        {
-            segment.Surfaces.Clear();
-            segment.Surfaces.AddRange(Build(surfaceType, x => new RoadSegmentSurfaceRecord
+            }) ?? current.AccessRestrictions,
+            Surfaces = Build(surfaceType, (x, from, to) => new RoadSegmentSurfaceAttribute
             {
+                FromPosition = from,
+                ToPosition = to,
                 SurfaceTypeId = x.Value.Translation.Identifier,
                 SurfaceTypeLabel = x.Value.Translation.Name
-            }));
-        }
-        if (streetName is not null)
-        {
-            SetStreetNames(segment, streetName);
-        }
-        if (maintainer is not null)
-        {
-            segment.Maintainers.Clear();
-            segment.Maintainers.AddRange(Build(maintainer, x => new RoadSegmentMaintainerRecord
+            }) ?? current.Surfaces,
+            StreetNames = BuildStreetNames(streetName) ?? current.StreetNames,
+            Maintainers = Build(maintainer, (x, from, to) => new RoadSegmentMaintainerAttribute
             {
+                FromPosition = from,
+                ToPosition = to,
                 SideId = x.Side.Translation.Identifier,
                 SideLabel = x.Side.Translation.Name,
                 MaintainerId = x.Value.ToString()
-            }));
-        }
-        if (car is not null)
-        {
-            SetTrafficDirections(segment, RoadSegmentTrafficDirectionRecord.Car, car, x => (x.Translation.Identifier, x.Translation.Name));
-        }
-        if (bike is not null)
-        {
-            SetTrafficDirections(segment, RoadSegmentTrafficDirectionRecord.Bike, bike, x => (x.Translation.Identifier, x.Translation.Name));
-        }
-        if (pedestrian is not null)
-        {
-            SetTrafficDirections(segment, RoadSegmentTrafficDirectionRecord.Pedestrian, pedestrian, x => (x.Translation.Identifier, x.Translation.Name));
-        }
+            }) ?? current.Maintainers,
+            CarTrafficDirections = BuildTrafficDirections(car) ?? current.CarTrafficDirections,
+            BikeTrafficDirections = BuildTrafficDirections(bike) ?? current.BikeTrafficDirections,
+            PedestrianTrafficDirections = Build(pedestrian, (x, from, to) => new RoadSegmentTrafficDirectionAttribute
+            {
+                FromPosition = from,
+                ToPosition = to,
+                DirectionId = x.Value.Translation.Identifier,
+                DirectionLabel = x.Value.Translation.Name
+            }) ?? current.PedestrianTrafficDirections
+        };
     }
 
     private static void SetStreetNames(RoadSegmentRecord segment, RoadSegmentDynamicAttributeValues<StreetNameLocalId> streetNames)
     {
-        segment.StreetNames.Clear();
-        segment.StreetNames.AddRange(Build(streetNames, x => new RoadSegmentStreetNameRecord
+        segment.DynamicAttributes = segment.DynamicAttributes with { StreetNames = BuildStreetNames(streetNames)! };
+    }
+
+    private static RoadSegmentStreetNameAttribute[]? BuildStreetNames(RoadSegmentDynamicAttributeValues<StreetNameLocalId>? streetNames)
+    {
+        return Build(streetNames, (x, from, to) => new RoadSegmentStreetNameAttribute
         {
+            FromPosition = from,
+            ToPosition = to,
             SideId = x.Side.Translation.Identifier,
             SideLabel = x.Side.Translation.Name,
             StreetNameId = x.Value.ToInt32()
-        }));
-    }
-
-    private static void SetTrafficDirections<T>(RoadSegmentRecord segment, string trafficType, RoadSegmentDynamicAttributeValues<T> values, Func<T, (int Id, string Label)> direction)
-        where T : notnull
-    {
-        segment.TrafficDirections.RemoveAll(x => x.TrafficType == trafficType);
-        segment.TrafficDirections.AddRange(Build(values, x =>
-        {
-            var (id, label) = direction(x.Value);
-            return new RoadSegmentTrafficDirectionRecord { TrafficType = trafficType, DirectionId = id, DirectionLabel = label };
-        }));
-    }
-
-    private static IEnumerable<TRecord> Build<T, TRecord>(RoadSegmentDynamicAttributeValues<T> values, Func<RoadSegmentDynamicAttributeValue<T>, TRecord> build)
-        where T : notnull
-        where TRecord : RoadSegmentAttributeRecord
-    {
-        return values.Values.Select(x =>
-        {
-            var record = build(x);
-            record.FromPosition = x.Coverage.From.ToDouble();
-            record.ToPosition = x.Coverage.To.ToDouble();
-            return record;
         });
     }
 
-    private static void SetRoads(RoadSegmentRecord segment, IEnumerable<EuropeanRoadNumber> europeanRoads, IEnumerable<NationalRoadNumber> nationalRoads, ProvenanceData provenance)
+    private static RoadSegmentTrafficDirectionAttribute[]? BuildTrafficDirections(RoadSegmentDynamicAttributeValues<RoadSegmentTrafficDirection>? directions)
     {
-        SetRoads(segment.EuropeanRoads, europeanRoads.Select(x => x.ToString()).ToHashSet(), provenance);
-        SetRoads(segment.NationalRoads, nationalRoads.Select(x => x.ToString()).ToHashSet(), provenance);
+        return Build(directions, (x, from, to) => new RoadSegmentTrafficDirectionAttribute
+        {
+            FromPosition = from,
+            ToPosition = to,
+            DirectionId = x.Value.Translation.Identifier,
+            DirectionLabel = x.Value.Translation.Name
+        });
     }
 
-    private static void SetRoads<T>(List<T> roads, HashSet<string> numbers, ProvenanceData provenance)
-        where T : RoadSegmentRoadNumberRecord, new()
+    private static TAttribute[]? Build<T, TAttribute>(RoadSegmentDynamicAttributeValues<T>? values, Func<RoadSegmentDynamicAttributeValue<T>, double, double, TAttribute> build)
+        where T : notnull
+        where TAttribute : RoadSegmentDynamicAttribute
     {
-        foreach (var road in roads.Where(x => !numbers.Contains(x.Number)))
-        {
-            RemoveRoad(road, provenance);
-        }
-        foreach (var number in numbers)
-        {
-            AddRoad(roads, number, provenance);
-        }
+        return values?.Values
+            .Select(x => build(x, x.Coverage.From.ToDouble(), x.Coverage.To.ToDouble()))
+            .ToArray();
     }
 
-    private static void AddRoad<T>(List<T> roads, string number, ProvenanceData provenance)
-        where T : RoadSegmentRoadNumberRecord, new()
+    private static void SetRoads(RoadSegmentRecord segment, IEnumerable<EuropeanRoadNumber> europeanRoads, IEnumerable<NationalRoadNumber> nationalRoads)
     {
-        var road = roads.SingleOrDefault(x => x.Number == number);
-        if (road is null)
+        segment.DynamicAttributes = segment.DynamicAttributes with
         {
-            road = new T { Number = number };
-            road.SetCreatedOn(provenance);
-            road.SetVersion(provenance);
-            roads.Add(road);
-        }
-        else if (road.IsRemoved)
-        {
-            road.IsRemoved = false;
-            road.SetVersion(provenance);
-        }
+            EuropeanRoads = europeanRoads.Select(x => x.ToString()).Distinct().ToArray(),
+            NationalRoads = nationalRoads.Select(x => x.ToString()).Distinct().ToArray()
+        };
     }
 
-    private static void RemoveRoad<T>(List<T> roads, string number, ProvenanceData provenance)
-        where T : RoadSegmentRoadNumberRecord
-    {
-        var road = roads.SingleOrDefault(x => x.Number == number);
-        if (road is not null)
-        {
-            RemoveRoad(road, provenance);
-        }
-    }
+    private static string[] With(IReadOnlyList<string> roads, string number) => [.. Without(roads, number), number];
 
-    private static void RemoveRoad(RoadSegmentRoadNumberRecord road, ProvenanceData provenance)
-    {
-        if (!road.IsRemoved)
-        {
-            road.IsRemoved = true;
-            road.SetVersion(provenance);
-        }
-    }
+    private static string[] Without(IReadOnlyList<string> roads, string number) => roads.Where(x => x != number).ToArray();
 }
