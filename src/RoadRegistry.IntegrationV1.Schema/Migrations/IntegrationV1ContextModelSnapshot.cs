@@ -112,6 +112,21 @@ namespace RoadRegistry.IntegrationV1.Schema.Migrations
                     b.ToTable("grade_separated_junction_latest_items", "integration_road_v1");
                 });
 
+            modelBuilder.Entity("RoadRegistry.IntegrationV1.Schema.Records.MigratedObjectRecord", b =>
+                {
+                    b.Property<string>("ObjectType")
+                        .HasColumnType("text")
+                        .HasColumnName("object_type");
+
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.HasKey("ObjectType", "Id");
+
+                    b.ToTable("migrated_object", "integration_road_v1");
+                });
+
             modelBuilder.Entity("RoadRegistry.IntegrationV1.Schema.Records.RoadNodeRecord", b =>
                 {
                     b.Property<int>("Id")

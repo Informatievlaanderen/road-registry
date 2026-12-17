@@ -23,21 +23,21 @@ public class RoadNodeIntegrationV1Projection : RunnerDbContextRoadNetworkChanges
             Add(context, e.Data.RoadNodeId, e.Data.Version, e.Data.Geometry, e.Data.Type, e.Data.Provenance, ct));
 
         When<IEvent<RoadNodeModified>>((context, e, ct) =>
-            context.RoadNodes.Update(e.Data.RoadNodeId, e.Data.Provenance,
-                record => Write(record, e.Data.Version, e.Data.Geometry, e.Data.Type), ct));
+            context.Update<RoadNodeRecord>(e.Data.RoadNodeId, e.Data.Provenance,
+                record => Write(record, e.Data.Version, e.Data.Geometry, e.Data.Type), Logger, ct));
 
         When<IEvent<RoadNodeRemoved>>((context, e, ct) =>
-            context.RoadNodes.MarkRemoved(e.Data.RoadNodeId, e.Data.Provenance, ct));
+            context.MarkRemoved<RoadNodeRecord>(e.Data.RoadNodeId, e.Data.Provenance, Logger, ct));
 
         // Ingewonnen, or removed along with what was.
         When<IEvent<RoadNodeWasMigrated>>((context, e, ct) =>
-            context.RoadNodes.Delete(e.Data.RoadNodeId.ToInt32(), ct));
+            context.Delete<RoadNodeRecord>(e.Data.RoadNodeId.ToInt32(), ct));
 
         When<IEvent<RoadNodeWasRemovedBecauseOfMigration>>((context, e, ct) =>
-            context.RoadNodes.Delete(e.Data.RoadNodeId.ToInt32(), ct));
+            context.Delete<RoadNodeRecord>(e.Data.RoadNodeId.ToInt32(), ct));
 
         When<IEvent<RoadNodeWasRemoved>>((context, e, ct) =>
-            context.RoadNodes.Delete(e.Data.RoadNodeId.ToInt32(), ct));
+            context.Delete<RoadNodeRecord>(e.Data.RoadNodeId.ToInt32(), ct));
     }
 
     private static Task Add(IntegrationV1Context context, int id, int version, RoadNodeGeometry geometry, string type, ProvenanceData provenance, CancellationToken ct)
