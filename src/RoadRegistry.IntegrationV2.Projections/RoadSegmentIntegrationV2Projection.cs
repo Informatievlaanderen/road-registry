@@ -140,16 +140,16 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
 
         When<IEvent<RoadSegmentWasAddedToEuropeanRoad>>((context, e, ct) =>
             Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
-                segment.DynamicAttributes = segment.DynamicAttributes with { EuropeanRoads = With(segment.DynamicAttributes.EuropeanRoads, e.Data.Number.ToString()) }, ct));
+                segment.Attributes = segment.Attributes with { EuropeanRoadNumbers = With(segment.Attributes.EuropeanRoadNumbers, e.Data.Number.ToString()) }, ct));
         When<IEvent<RoadSegmentWasRemovedFromEuropeanRoad>>((context, e, ct) =>
             Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
-                segment.DynamicAttributes = segment.DynamicAttributes with { EuropeanRoads = Without(segment.DynamicAttributes.EuropeanRoads, e.Data.Number.ToString()) }, ct));
+                segment.Attributes = segment.Attributes with { EuropeanRoadNumbers = Without(segment.Attributes.EuropeanRoadNumbers, e.Data.Number.ToString()) }, ct));
         When<IEvent<RoadSegmentWasAddedToNationalRoad>>((context, e, ct) =>
             Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
-                segment.DynamicAttributes = segment.DynamicAttributes with { NationalRoads = With(segment.DynamicAttributes.NationalRoads, e.Data.Number.ToString()) }, ct));
+                segment.Attributes = segment.Attributes with { NationalRoadNumbers = With(segment.Attributes.NationalRoadNumbers, e.Data.Number.ToString()) }, ct));
         When<IEvent<RoadSegmentWasRemovedFromNationalRoad>>((context, e, ct) =>
             Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
-                segment.DynamicAttributes = segment.DynamicAttributes with { NationalRoads = Without(segment.DynamicAttributes.NationalRoads, e.Data.Number.ToString()) }, ct));
+                segment.Attributes = segment.Attributes with { NationalRoadNumbers = Without(segment.Attributes.NationalRoadNumbers, e.Data.Number.ToString()) }, ct));
     }
 
     // One query for the whole batch instead of one per event.
@@ -296,8 +296,10 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
 
     private static void SetMethod(RoadSegmentRecord segment, RoadSegmentGeometryDrawMethodV2 method)
     {
-        segment.MethodId = method.Translation.Identifier;
-        segment.MethodLabel = method.Translation.Name;
+        segment.Attributes = segment.Attributes with
+        {
+            GeometryDrawMethod = new RoadSegmentAttributeCode(method.Translation.Identifier, method.Translation.Name)
+        };
     }
 
     private static void SetNodes(RoadSegmentRecord segment, RoadNodeId? startNodeId, RoadNodeId? endNodeId)
@@ -318,101 +320,61 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         RoadSegmentDynamicAttributeValues<RoadSegmentTrafficDirection>? bike,
         RoadSegmentDynamicAttributeValues<RoadSegmentPedestrianTrafficDirection>? pedestrian)
     {
-        var current = segment.DynamicAttributes;
-        segment.DynamicAttributes = current with
+        var current = segment.Attributes;
+        segment.Attributes = current with
         {
-            Morphologies = Build(morphology, (x, from, to) => new RoadSegmentMorphologyAttribute
-            {
-                FromPosition = from,
-                ToPosition = to,
-                MorphologyId = x.Value.Translation.Identifier,
-                MorphologyLabel = x.Value.Translation.Name
-            }) ?? current.Morphologies,
-            Categories = Build(category, (x, from, to) => new RoadSegmentCategoryAttribute
-            {
-                FromPosition = from,
-                ToPosition = to,
-                CategoryId = x.Value.Translation.Identifier,
-                CategoryLabel = x.Value.Translation.Name
-            }) ?? current.Categories,
-            AccessRestrictions = Build(accessRestriction, (x, from, to) => new RoadSegmentAccessRestrictionAttribute
-            {
-                FromPosition = from,
-                ToPosition = to,
-                AccessRestrictionId = x.Value.Translation.Identifier,
-                AccessRestrictionLabel = x.Value.Translation.Name
-            }) ?? current.AccessRestrictions,
-            Surfaces = Build(surfaceType, (x, from, to) => new RoadSegmentSurfaceAttribute
-            {
-                FromPosition = from,
-                ToPosition = to,
-                SurfaceTypeId = x.Value.Translation.Identifier,
-                SurfaceTypeLabel = x.Value.Translation.Name
-            }) ?? current.Surfaces,
-            StreetNames = BuildStreetNames(streetName) ?? current.StreetNames,
-            Maintainers = Build(maintainer, (x, from, to) => new RoadSegmentMaintainerAttribute
-            {
-                FromPosition = from,
-                ToPosition = to,
-                SideId = x.Side.Translation.Identifier,
-                SideLabel = x.Side.Translation.Name,
-                MaintainerId = x.Value.ToString()
-            }) ?? current.Maintainers,
-            CarTrafficDirections = BuildTrafficDirections(car) ?? current.CarTrafficDirections,
-            BikeTrafficDirections = BuildTrafficDirections(bike) ?? current.BikeTrafficDirections,
-            PedestrianTrafficDirections = Build(pedestrian, (x, from, to) => new RoadSegmentTrafficDirectionAttribute
-            {
-                FromPosition = from,
-                ToPosition = to,
-                DirectionId = x.Value.Translation.Identifier,
-                DirectionLabel = x.Value.Translation.Name
-            }) ?? current.PedestrianTrafficDirections
+            AccessRestriction = Build(accessRestriction, x => x.Translation.Identifier, x => x.Translation.Name) ?? current.AccessRestriction,
+            Category = Build(category, x => x.Translation.Identifier, x => x.Translation.Name) ?? current.Category,
+            Morphology = Build(morphology, x => x.Translation.Identifier, x => x.Translation.Name) ?? current.Morphology,
+            StreetNameId = BuildPerSide(streetName, x => x.ToInt32()) ?? current.StreetNameId,
+            MaintenanceAuthorityId = BuildPerSide(maintainer, x => x.ToString()) ?? current.MaintenanceAuthorityId,
+            SurfaceType = Build(surfaceType, x => x.Translation.Identifier, x => x.Translation.Name) ?? current.SurfaceType,
+            CarTrafficDirection = Build(car, x => x.Translation.Identifier, x => x.Translation.Name) ?? current.CarTrafficDirection,
+            BikeTrafficDirection = Build(bike, x => x.Translation.Identifier, x => x.Translation.Name) ?? current.BikeTrafficDirection,
+            PedestrianTrafficDirection = Build(pedestrian, x => x.Translation.Identifier, x => x.Translation.Name) ?? current.PedestrianTrafficDirection
         };
     }
 
     private static void SetStreetNames(RoadSegmentRecord segment, RoadSegmentDynamicAttributeValues<StreetNameLocalId> streetNames)
     {
-        segment.DynamicAttributes = segment.DynamicAttributes with { StreetNames = BuildStreetNames(streetNames)! };
+        segment.Attributes = segment.Attributes with { StreetNameId = BuildPerSide(streetNames, x => x.ToInt32())! };
     }
 
-    private static RoadSegmentStreetNameAttribute[]? BuildStreetNames(RoadSegmentDynamicAttributeValues<StreetNameLocalId>? streetNames)
-    {
-        return Build(streetNames, (x, from, to) => new RoadSegmentStreetNameAttribute
-        {
-            FromPosition = from,
-            ToPosition = to,
-            SideId = x.Side.Translation.Identifier,
-            SideLabel = x.Side.Translation.Name,
-            StreetNameId = x.Value.ToInt32()
-        });
-    }
-
-    private static RoadSegmentTrafficDirectionAttribute[]? BuildTrafficDirections(RoadSegmentDynamicAttributeValues<RoadSegmentTrafficDirection>? directions)
-    {
-        return Build(directions, (x, from, to) => new RoadSegmentTrafficDirectionAttribute
-        {
-            FromPosition = from,
-            ToPosition = to,
-            DirectionId = x.Value.Translation.Identifier,
-            DirectionLabel = x.Value.Translation.Name
-        });
-    }
-
-    private static TAttribute[]? Build<T, TAttribute>(RoadSegmentDynamicAttributeValues<T>? values, Func<RoadSegmentDynamicAttributeValue<T>, double, double, TAttribute> build)
+    private static RoadSegmentAttributeValue<TValue>[]? Build<T, TValue>(RoadSegmentDynamicAttributeValues<T>? values, Func<T, TValue> value, Func<T, string> label)
         where T : notnull
-        where TAttribute : RoadSegmentDynamicAttribute
     {
         return values?.Values
-            .Select(x => build(x, x.Coverage.From.ToDouble(), x.Coverage.To.ToDouble()))
+            .Select(x => new RoadSegmentAttributeValue<TValue>
+            {
+                FromPosition = x.Coverage.From.ToDouble(),
+                ToPosition = x.Coverage.To.ToDouble(),
+                Value = value(x.Value),
+                Label = label(x.Value)
+            })
+            .ToArray();
+    }
+
+    private static RoadSegmentAttributeValue<TValue>[]? BuildPerSide<T, TValue>(RoadSegmentDynamicAttributeValues<T>? values, Func<T, TValue> value)
+        where T : notnull
+    {
+        return values?.Values
+            .Select(x => new RoadSegmentAttributeValue<TValue>
+            {
+                FromPosition = x.Coverage.From.ToDouble(),
+                ToPosition = x.Coverage.To.ToDouble(),
+                SideId = x.Side.Translation.Identifier,
+                SideLabel = x.Side.Translation.Name,
+                Value = value(x.Value)
+            })
             .ToArray();
     }
 
     private static void SetRoads(RoadSegmentRecord segment, IEnumerable<EuropeanRoadNumber> europeanRoads, IEnumerable<NationalRoadNumber> nationalRoads)
     {
-        segment.DynamicAttributes = segment.DynamicAttributes with
+        segment.Attributes = segment.Attributes with
         {
-            EuropeanRoads = europeanRoads.Select(x => x.ToString()).Distinct().ToArray(),
-            NationalRoads = nationalRoads.Select(x => x.ToString()).Distinct().ToArray()
+            EuropeanRoadNumbers = europeanRoads.Select(x => x.ToString()).Distinct().ToArray(),
+            NationalRoadNumbers = nationalRoads.Select(x => x.ToString()).Distinct().ToArray()
         };
     }
 
