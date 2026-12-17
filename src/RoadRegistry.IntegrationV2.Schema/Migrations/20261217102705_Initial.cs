@@ -154,6 +154,20 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                     table.PrimaryKey("PK_road_segment_latest_items", x => x.id);
                 });
 
+            migrationBuilder.CreateTable(
+                name: "v1_created_on",
+                schema: "integration_road_v2",
+                columns: table => new
+                {
+                    object_type = table.Column<string>(type: "text", nullable: false),
+                    id = table.Column<int>(type: "integer", nullable: false),
+                    created_on_timestamp = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_v1_created_on", x => new { x.object_type, x.id });
+                });
+
             migrationBuilder.CreateIndex(
                 name: "IX_grade_junction_latest_items_geometry",
                 schema: "integration_road_v2",
@@ -334,6 +348,10 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
             migrationBuilder.DropTable(
                 name: "road_segment_latest_items",
+                schema: "integration_road_v2");
+
+            migrationBuilder.DropTable(
+                name: "v1_created_on",
                 schema: "integration_road_v2");
         }
     }

@@ -35,4 +35,5 @@ public class IntegrationV2Context : RunnerDbContext<IntegrationV2Context>
     public DbSet<RoadSegmentRecord> RoadSegments { get; set; }
     public DbSet<GradeJunctionRecord> GradeJunctions { get; set; }
     public DbSet<GradeSeparatedJunctionRecord> GradeSeparatedJunctions { get; set; }
+    public DbSet<V1CreatedOnRecord> V1CreatedOn { get; set; }
 }

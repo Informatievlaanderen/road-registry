@@ -11,6 +11,7 @@ public class RoadNetworkChangesIntegrationV2Projection : DbContextBackedRoadNetw
         : base(dbContextFactory,
             [
                 new OrganizationIntegrationV2Projection(),
+                new V1CreatedOnIntegrationV2Projection(),
                 new RoadNodeIntegrationV2Projection(),
                 new RoadSegmentIntegrationV2Projection(),
                 new GradeJunctionIntegrationV2Projection(),

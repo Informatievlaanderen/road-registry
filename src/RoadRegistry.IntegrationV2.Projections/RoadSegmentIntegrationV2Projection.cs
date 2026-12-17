@@ -9,6 +9,7 @@ using Be.Vlaanderen.Basisregisters.GrAr.Provenance;
 using JasperFx.Events;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using NodaTime;
 using RoadRegistry.Extensions;
 using RoadRegistry.Infrastructure.MartenDb.Projections;
 using RoadRegistry.RoadSegment.Events.V2;
@@ -35,14 +36,18 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
                 SetRoads(segment, e.Data.EuropeanRoadNumbers, e.Data.NationalRoadNumbers);
             }, ct));
 
-        When<IEvent<RoadSegmentWasMigrated>>((context, e, ct) =>
-            Create(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
+        When<IEvent<RoadSegmentWasMigrated>>(async (context, e, ct) =>
+        {
+            var id = e.Data.RoadSegmentId.ToInt32();
+            var createdOn = await context.FindV1CreatedOn(V1CreatedOnRecord.RoadSegment, id, ct);
+            await Create(context, id, e.Data.Provenance, segment =>
             {
                 SetRoadSegment(segment, e.Data.Geometry, e.Data.Status, e.Data.GeometryDrawMethod, e.Data.StartNodeId, e.Data.EndNodeId);
                 SetAttributes(segment, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.SurfaceType, e.Data.StreetNameId,
                     e.Data.MaintenanceAuthorityId, e.Data.CarTrafficDirection, e.Data.BikeTrafficDirection, e.Data.PedestrianTrafficDirection);
                 SetRoads(segment, e.Data.EuropeanRoadNumbers, e.Data.NationalRoadNumbers);
-            }, ct));
+            }, ct, createdOn);
+        });
 
         When<IEvent<RoadSegmentWasMerged>>((context, e, ct) =>
             Create(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
@@ -194,13 +199,13 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
 
     // For an event that carries the whole road segment. An upsert, because a replay from before the projection-state
     // position delivers a created event again. A road segment that is collected again is not removed anymore.
-    private async Task Create(IntegrationV2Context context, int id, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct)
+    private async Task Create(IntegrationV2Context context, int id, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct, Instant? createdOn = null)
     {
         var segment = await Find(context, id, ct);
         if (segment is null)
         {
             segment = new RoadSegmentRecord { Id = id };
-            segment.SetCreatedOn(provenance);
+            segment.SetCreatedOn(createdOn ?? provenance.Timestamp);
             context.RoadSegments.Add(segment);
         }
 
