@@ -1,5 +1,6 @@
 namespace RoadRegistry.Projections.Tests.Projections.IntegrationV2;
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -276,13 +277,22 @@ public class RoadSegmentIntegrationV2ProjectionTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task WhenAnUnknownRoadSegmentIsChanged_ThenNothingIsStored(bool prefetchBatches)
+    public async Task WhenAnUnknownRoadSegmentIsChangedOrRemoved_ThenItFails(bool prefetchBatches)
     {
-        var scenario = Scenario(prefetchBatches);
+        var id = new RoadSegmentId(1);
+        object[] events =
+        [
+            new RoadSegmentWasMeasured { RoadSegmentId = id, Provenance = Provenance },
+            new RoadSegmentWasRetiredBecauseOfSplit { RoadSegmentId = id, Provenance = Provenance },
+            new RoadSegmentWasRemoved { RoadSegmentId = id, Provenance = Provenance }
+        ];
 
-        await scenario.GivenAsync(new RoadSegmentWasMeasured { RoadSegmentId = new RoadSegmentId(1), Provenance = Provenance });
+        foreach (var @event in events)
+        {
+            var act = () => Scenario(prefetchBatches).GivenAsync(@event);
 
-        (await scenario.Query<RoadSegmentRecord>()).Should().BeEmpty();
+            await act.Should().ThrowAsync<InvalidOperationException>(@event.GetType().Name).WithMessage("RoadSegmentRecord with id 1 is not found*");
+        }
     }
 
     // The inwinning is the first this read model hears of a road segment that comes from V1.

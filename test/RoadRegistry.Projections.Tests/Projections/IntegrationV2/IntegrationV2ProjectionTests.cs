@@ -1,5 +1,6 @@
 namespace RoadRegistry.Projections.Tests.Projections.IntegrationV2;
 
+using System;
 using System.Threading.Tasks;
 using AutoFixture;
 using Be.Vlaanderen.Basisregisters.GrAr.Provenance;
@@ -78,14 +79,47 @@ public class IntegrationV2ProjectionTests
     }
 
     [Fact]
-    public async Task WhatIsNotIngewonnenIsNotStartedByAnEventThatCarriesPartOfIt()
+    public async Task WhatIsUnknownCannotBeChangedOrRemoved()
+    {
+        var junctionGeometry = _testData.Fixture.Create<GradeJunctionWasAdded>().Geometry;
+        var node = new RoadNodeId(1);
+        var gradeJunction = new GradeJunctionId(1);
+        var gradeSeparatedJunction = new GradeSeparatedJunctionId(1);
+        var organization = new OrganizationId("44021");
+        object[] events =
+        [
+            new RoadNodeTypeWasChanged { RoadNodeId = node, Type = RoadNodeTypeV2.Validatieknoop, Provenance = Provenance },
+            new RoadNodeWasChanged { RoadNodeId = node, Grensknoop = true, Provenance = Provenance },
+            new RoadNodeWasRemoved { RoadNodeId = node, Provenance = Provenance },
+            new GradeJunctionWasChanged { GradeJunctionId = gradeJunction, RoadSegmentId2 = new RoadSegmentId(2), Provenance = Provenance },
+            new GradeJunctionGeometryWasChanged { GradeJunctionId = gradeJunction, Geometry = junctionGeometry, Provenance = Provenance },
+            new GradeJunctionWasRemoved { GradeJunctionId = gradeJunction, Provenance = Provenance },
+            new GradeJunctionWasChangedToGradeSeparatedJunction { GradeJunctionId = gradeJunction, GradeSeparatedJunctionId = gradeSeparatedJunction, Provenance = Provenance },
+            new GradeSeparatedJunctionWasChanged { GradeSeparatedJunctionId = gradeSeparatedJunction, LowerRoadSegmentId = new RoadSegmentId(2), Provenance = Provenance },
+            new GradeSeparatedJunctionGeometryWasChanged { GradeSeparatedJunctionId = gradeSeparatedJunction, Geometry = junctionGeometry, Provenance = Provenance },
+            new GradeSeparatedJunctionWasRemoved { GradeSeparatedJunctionId = gradeSeparatedJunction, Provenance = Provenance },
+            new GradeSeparatedJunctionWasChangedToGradeJunction { GradeSeparatedJunctionId = gradeSeparatedJunction, GradeJunctionId = gradeJunction, Provenance = Provenance },
+            new OrganizationWasChanged { OrganizationId = organization, Name = "Gent", Provenance = Provenance },
+            new OrganizationWasRemoved { OrganizationId = organization, Provenance = Provenance }
+        ];
+
+        foreach (var @event in events)
+        {
+            var act = () => Scenario().GivenAsync(@event);
+
+            await act.Should().ThrowAsync<InvalidOperationException>(@event.GetType().Name).WithMessage("*Record with id * is not found*");
+        }
+    }
+
+    // The first that V2 hears of an object can be that the inwinning removed it.
+    [Fact]
+    public async Task WhatWasNotIngewonnenCanBeRemovedBecauseOfMigration()
     {
         var scenario = Scenario();
 
         await scenario.GivenAsync(
-            new RoadNodeTypeWasChanged { RoadNodeId = new RoadNodeId(1), Type = RoadNodeTypeV2.Validatieknoop, Provenance = Provenance },
             new RoadNodeWasRemovedBecauseOfMigration { RoadNodeId = new RoadNodeId(2), Geometry = _testData.Segment1StartNodeAdded.Geometry, Provenance = Provenance },
-            new GradeSeparatedJunctionWasRemoved { GradeSeparatedJunctionId = new GradeSeparatedJunctionId(1), Provenance = Provenance });
+            new GradeSeparatedJunctionWasRemovedBecauseOfMigration { GradeSeparatedJunctionId = new GradeSeparatedJunctionId(1), Provenance = Provenance });
 
         (await scenario.Query<RoadNodeRecord>()).Should().BeEmpty();
         (await scenario.Query<GradeSeparatedJunctionRecord>()).Should().BeEmpty();

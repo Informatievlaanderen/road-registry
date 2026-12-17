@@ -49,7 +49,6 @@ public class GradeSeparatedJunctionIntegrationV2Projection : RunnerDbContextRoad
             }, ct, createdOn);
         });
 
-        // Also reaches a junction that is not ingewonnen, when a road segment of it is; that one has no row here.
         When<IEvent<GradeSeparatedJunctionGeometryWasChanged>>((context, e, ct) =>
             context.GradeSeparatedJunctions.Update(e.Data.GradeSeparatedJunctionId.ToInt32(), e.Data.Provenance, record => SetGeometry(record, e.Data.Geometry), ct));
 
@@ -62,7 +61,7 @@ public class GradeSeparatedJunctionIntegrationV2Projection : RunnerDbContextRoad
 
         // A junction that was not ingewonnen before has no row here to flag.
         When<IEvent<GradeSeparatedJunctionWasRemovedBecauseOfMigration>>((context, e, ct) =>
-            context.GradeSeparatedJunctions.MarkRemoved(e.Data.GradeSeparatedJunctionId.ToInt32(), e.Data.Provenance, ct));
+            context.GradeSeparatedJunctions.MarkRemoved(e.Data.GradeSeparatedJunctionId.ToInt32(), e.Data.Provenance, ct, allowMissing: true));
     }
 
     private static Task Write(IntegrationV2Context context, int id, int lowerRoadSegmentId, int upperRoadSegmentId,
