@@ -1,7 +1,6 @@
 namespace RoadRegistry.IntegrationV1.Schema.Records;
 
 using BackOffice;
-using IntegrationV2.Schema.Records;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -19,7 +18,7 @@ public class GradeSeparatedJunctionRecordConfiguration : IEntityTypeConfiguratio
 {
     public void Configure(EntityTypeBuilder<GradeSeparatedJunctionRecord> b)
     {
-        b.ConfigureIntegrationRecord("grade_separated_junction_latest_items", WellKnownSchemas.IntegrationV1Schema);
+        b.ConfigureIntegrationRecord("grade_separated_junction_latest_items");
         b.HasKey(x => x.Id);
 
         b.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();

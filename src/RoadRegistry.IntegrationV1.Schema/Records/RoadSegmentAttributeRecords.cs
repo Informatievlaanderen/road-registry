@@ -1,7 +1,6 @@
 namespace RoadRegistry.IntegrationV1.Schema.Records;
 
 using BackOffice;
-using IntegrationV2.Schema.Records;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -144,7 +143,7 @@ internal static class RoadSegmentAttributeRecordConfiguration
     private static void ConfigureAttribute<T>(this EntityTypeBuilder<T> b, string tableName)
         where T : RoadSegmentAttributeRecord
     {
-        b.ConfigureIntegrationRecord(tableName, WellKnownSchemas.IntegrationV1Schema);
+        b.ConfigureIntegrationRecord(tableName);
         b.HasKey(x => x.Id);
 
         b.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();

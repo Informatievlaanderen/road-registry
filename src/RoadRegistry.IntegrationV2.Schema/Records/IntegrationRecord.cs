@@ -22,8 +22,6 @@ public abstract class IntegrationRecord
     public string CreatedOnAsString { get; private set; } = null!;
     public DateTimeOffset CreatedOnTimestamp { get; private set; }
 
-    public void SetCreatedOn(ProvenanceData provenance) => SetCreatedOn(provenance.Timestamp);
-
     public void SetCreatedOn(Instant timestamp)
     {
         CreatedOnTimestamp = timestamp.ToDateTimeOffset();
@@ -47,15 +45,14 @@ public abstract class IntegrationRecord
 
 public static class IntegrationRecordConfiguration
 {
-    // V2 is stored in Lambert 2008, V1 in Lambert 72. The column enforces it: one geometry in another SRID makes every spatial
-    // query over the table fail (GAWR-7880).
+    // Stored in Lambert 2008. The column enforces it: one geometry in another SRID makes every spatial query over the table
+    // fail (GAWR-7880).
     public const string GeometryColumnType = "geometry(Geometry,3812)";
-    public const string GeometryColumnTypeV1 = "geometry(Geometry,31370)";
 
-    public static void ConfigureIntegrationRecord<T>(this EntityTypeBuilder<T> b, string tableName, string schema = WellKnownSchemas.IntegrationV2Schema)
+    public static void ConfigureIntegrationRecord<T>(this EntityTypeBuilder<T> b, string tableName)
         where T : IntegrationRecord
     {
-        b.ToTable(tableName, schema);
+        b.ToTable(tableName, WellKnownSchemas.IntegrationV2Schema);
 
         b.Property(x => x.IsRemoved).HasColumnName("is_removed").HasDefaultValue(false);
         b.Property(x => x.OrganizationId).HasColumnName("organization_id");

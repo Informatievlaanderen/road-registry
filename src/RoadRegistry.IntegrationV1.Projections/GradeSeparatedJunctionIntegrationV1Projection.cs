@@ -7,7 +7,6 @@ using JasperFx.Events;
 using RoadRegistry.GradeSeparatedJunction.Events.V1;
 using RoadRegistry.GradeSeparatedJunction.Events.V2;
 using RoadRegistry.Infrastructure.MartenDb.Projections;
-using RoadRegistry.IntegrationV2.Projections;
 using RoadRegistry.ValueObjects;
 using Schema;
 using Schema.Records;
