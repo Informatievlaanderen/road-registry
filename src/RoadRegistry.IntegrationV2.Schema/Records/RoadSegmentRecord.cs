@@ -1,11 +1,8 @@
 namespace RoadRegistry.IntegrationV2.Schema.Records;
 
-using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-// A road segment with everything that hangs under it. Loaded and written as a whole, so a change to one of the lists is
-// all a projection has to make: what leaves a list is deleted, what joins it is inserted.
 public class RoadSegmentRecord : BoundedIntegrationRecord
 {
     public required int Id { get; set; }
@@ -19,15 +16,7 @@ public class RoadSegmentRecord : BoundedIntegrationRecord
     public int? StartNodeId { get; set; }
     public int? EndNodeId { get; set; }
 
-    public List<RoadSegmentMorphologyRecord> Morphologies { get; } = [];
-    public List<RoadSegmentCategoryRecord> Categories { get; } = [];
-    public List<RoadSegmentAccessRestrictionRecord> AccessRestrictions { get; } = [];
-    public List<RoadSegmentSurfaceRecord> Surfaces { get; } = [];
-    public List<RoadSegmentStreetNameRecord> StreetNames { get; } = [];
-    public List<RoadSegmentMaintainerRecord> Maintainers { get; } = [];
-    public List<RoadSegmentTrafficDirectionRecord> TrafficDirections { get; } = [];
-    public List<RoadSegmentEuropeanRoadRecord> EuropeanRoads { get; } = [];
-    public List<RoadSegmentNationalRoadRecord> NationalRoads { get; } = [];
+    public RoadSegmentDynamicAttributes DynamicAttributes { get; set; } = new();
 }
 
 public class RoadSegmentRecordConfiguration : IEntityTypeConfiguration<RoadSegmentRecord>
@@ -44,17 +33,11 @@ public class RoadSegmentRecordConfiguration : IEntityTypeConfiguration<RoadSegme
         b.Property(x => x.MethodLabel).HasColumnName("method_label");
         b.Property(x => x.StartNodeId).HasColumnName("start_node_id");
         b.Property(x => x.EndNodeId).HasColumnName("end_node_id");
+        b.Property(x => x.DynamicAttributes)
+            .HasColumnName("dynamic_attributes")
+            .HasColumnType("jsonb")
+            .HasConversion(x => x.ToJson(), x => RoadSegmentDynamicAttributes.FromJson(x));
         b.ConfigureGeometry();
-
-        b.HasMany(x => x.Morphologies).WithOne().HasForeignKey(x => x.RoadSegmentId);
-        b.HasMany(x => x.Categories).WithOne().HasForeignKey(x => x.RoadSegmentId);
-        b.HasMany(x => x.AccessRestrictions).WithOne().HasForeignKey(x => x.RoadSegmentId);
-        b.HasMany(x => x.Surfaces).WithOne().HasForeignKey(x => x.RoadSegmentId);
-        b.HasMany(x => x.StreetNames).WithOne().HasForeignKey(x => x.RoadSegmentId);
-        b.HasMany(x => x.Maintainers).WithOne().HasForeignKey(x => x.RoadSegmentId);
-        b.HasMany(x => x.TrafficDirections).WithOne().HasForeignKey(x => x.RoadSegmentId);
-        b.HasMany(x => x.EuropeanRoads).WithOne().HasForeignKey(x => x.RoadSegmentId);
-        b.HasMany(x => x.NationalRoads).WithOne().HasForeignKey(x => x.RoadSegmentId);
 
         b.HasIndex(x => x.StatusId);
         b.HasIndex(x => x.MethodId);

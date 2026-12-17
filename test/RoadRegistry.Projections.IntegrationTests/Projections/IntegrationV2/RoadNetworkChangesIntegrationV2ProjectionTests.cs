@@ -52,17 +52,25 @@ public class RoadNetworkChangesIntegrationV2ProjectionTests : IClassFixture<Data
                 (await context.RoadNodes.CountAsync()).Should().Be(2);
 
                 var segments = await context.RoadSegments
-                    .Include(x => x.Morphologies)
-                    .Include(x => x.StreetNames)
-                    .Include(x => x.TrafficDirections)
                     .OrderBy(x => x.Id)
                     .ToListAsync();
                 segments.Select(x => (x.Id, x.IsRemoved)).Should().Equal((1, false), (2, true));
-                segments[0].Morphologies.Should().HaveCount(testData.Segment1Added.Morphology.Values.Count);
-                segments[0].TrafficDirections.Should().NotBeEmpty();
+                segments[0].DynamicAttributes.Morphologies.Should().HaveCount(testData.Segment1Added.Morphology.Values.Count);
+                segments[0].DynamicAttributes.CarTrafficDirections.Should().NotBeEmpty();
                 segments[0].Geometry.SRID.Should().Be(3812);
                 segments[0].CreatedOnTimestamp.Should().BeCloseTo(testData.Segment1Added.Provenance.Timestamp.ToDateTimeOffset(), TimeSpan.FromMilliseconds(1));
-                segments[1].StreetNames.Should().NotBeEmpty();
+                segments[1].DynamicAttributes.StreetNames.Should().NotBeEmpty();
+
+                // How a query on the json document, such as a suspicious case, gets to a street name.
+                var linkedToStreetName = await context.Database
+                    .SqlQuery<int>($"""
+                        SELECT DISTINCT rs.id AS "Value"
+                        FROM integration_road_v2.road_segment_latest_items rs
+                        CROSS JOIN jsonb_array_elements(rs.dynamic_attributes -> 'streetNames') sn
+                        WHERE (sn ->> 'streetNameId')::int = {testData.Segment1Added.StreetNameId.Values.First().Value.ToInt32()}
+                        """)
+                    .ToListAsync();
+                linkedToStreetName.Should().Contain(1);
 
                 (await context.ProjectionStates.SingleAsync()).Position.Should().BeGreaterThan(0);
             });
