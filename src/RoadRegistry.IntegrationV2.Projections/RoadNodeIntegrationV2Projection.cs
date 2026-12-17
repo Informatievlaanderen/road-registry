@@ -30,14 +30,15 @@ public class RoadNodeIntegrationV2Projection : RunnerDbContextRoadNetworkChanges
         });
 
         // Carries no type: a change of it arrives in a RoadNodeTypeWasChanged.
-        When<IEvent<RoadNodeWasMigrated>>((context, e, ct) =>
+        When<IEvent<RoadNodeWasMigrated>>(async (context, e, ct) =>
         {
             var id = e.Data.RoadNodeId.ToInt32();
-            return context.RoadNodes.Upsert(id, () => new RoadNodeRecord { Id = id }, e.Data.Provenance, record =>
+            var createdOn = await context.FindV1CreatedOn(V1CreatedOnRecord.RoadNode, id, ct);
+            await context.RoadNodes.Upsert(id, () => new RoadNodeRecord { Id = id }, e.Data.Provenance, record =>
             {
                 record.Grensknoop = e.Data.Grensknoop;
                 record.SetGeometry(ToGeometry(e.Data.Geometry));
-            }, ct);
+            }, ct, createdOn);
         });
 
         When<IEvent<RoadNodeTypeWasChanged>>((context, e, ct) =>

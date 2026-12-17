@@ -74,6 +74,7 @@ public class TablesToTruncateTests
         var tables = ProjectionsController.GetTablesToTruncate(context, excludeEntity: null);
 
         tables.Should().Contain("integration_road_v2.road_segment_latest_items")
-            .And.OnlyContain(table => table.StartsWith("integration_road_v2.") && table.EndsWith("_latest_items"));
+            .And.OnlyContain(table => table.StartsWith("integration_road_v2."))
+            .And.Contain("integration_road_v2.v1_created_on");
     }
 }

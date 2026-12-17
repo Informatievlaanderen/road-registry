@@ -37,15 +37,16 @@ public class GradeSeparatedJunctionIntegrationV2Projection : RunnerDbContextRoad
             }, ct));
 
         // Where the junction starts here. The geometry follows in a GradeSeparatedJunctionGeometryWasChanged.
-        When<IEvent<GradeSeparatedJunctionWasMigrated>>((context, e, ct) =>
+        When<IEvent<GradeSeparatedJunctionWasMigrated>>(async (context, e, ct) =>
         {
             var id = e.Data.GradeSeparatedJunctionId.ToInt32();
-            return context.GradeSeparatedJunctions.Upsert(id, () => new GradeSeparatedJunctionRecord { Id = id }, e.Data.Provenance, record =>
+            var createdOn = await context.FindV1CreatedOn(V1CreatedOnRecord.GradeSeparatedJunction, id, ct);
+            await context.GradeSeparatedJunctions.Upsert(id, () => new GradeSeparatedJunctionRecord { Id = id }, e.Data.Provenance, record =>
             {
                 record.LowerRoadSegmentId = e.Data.LowerRoadSegmentId.ToInt32();
                 record.UpperRoadSegmentId = e.Data.UpperRoadSegmentId.ToInt32();
                 SetType(record, e.Data.Type);
-            }, ct);
+            }, ct, createdOn);
         });
 
         // Also reaches a junction that is not ingewonnen, when a road segment of it is; that one has no row here.

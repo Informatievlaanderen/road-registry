@@ -426,6 +426,25 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
 
                     b.ToTable("road_segment_latest_items", "integration_road_v2");
                 });
+
+            modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.V1CreatedOnRecord", b =>
+                {
+                    b.Property<string>("ObjectType")
+                        .HasColumnType("text")
+                        .HasColumnName("object_type");
+
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedOnTimestamp")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_on_timestamp");
+
+                    b.HasKey("ObjectType", "Id");
+
+                    b.ToTable("v1_created_on", "integration_road_v2");
+                });
 #pragma warning restore 612, 618
         }
     }
