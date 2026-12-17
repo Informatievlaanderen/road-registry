@@ -6,7 +6,6 @@ using Be.Vlaanderen.Basisregisters.GrAr.Provenance;
 using JasperFx.Events;
 using RoadRegistry.Extensions;
 using RoadRegistry.Infrastructure.MartenDb.Projections;
-using RoadRegistry.IntegrationV2.Projections;
 using RoadRegistry.RoadNode.Events.V1;
 using RoadRegistry.RoadNode.Events.V2;
 using RoadRegistry.ValueObjects;

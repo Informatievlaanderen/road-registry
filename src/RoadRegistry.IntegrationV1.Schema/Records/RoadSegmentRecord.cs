@@ -2,7 +2,6 @@ namespace RoadRegistry.IntegrationV1.Schema.Records;
 
 using System.Collections.Generic;
 using BackOffice;
-using IntegrationV2.Schema.Records;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -43,7 +42,7 @@ public class RoadSegmentRecordConfiguration : IEntityTypeConfiguration<RoadSegme
 {
     public void Configure(EntityTypeBuilder<RoadSegmentRecord> b)
     {
-        b.ConfigureIntegrationRecord("road_segment_latest_items", WellKnownSchemas.IntegrationV1Schema);
+        b.ConfigureIntegrationRecord("road_segment_latest_items");
         b.HasKey(x => x.Id);
 
         b.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
@@ -64,7 +63,7 @@ public class RoadSegmentRecordConfiguration : IEntityTypeConfiguration<RoadSegme
         b.Property(x => x.MaintainerId).HasColumnName("maintainer_id");
         b.Property(x => x.LeftSideStreetNameId).HasColumnName("left_side_street_name_id");
         b.Property(x => x.RightSideStreetNameId).HasColumnName("right_side_street_name_id");
-        b.ConfigureGeometry(IntegrationRecordConfiguration.GeometryColumnTypeV1);
+        b.ConfigureGeometry();
 
         b.HasMany(x => x.Lanes).WithOne().HasForeignKey(x => x.RoadSegmentId);
         b.HasMany(x => x.Surfaces).WithOne().HasForeignKey(x => x.RoadSegmentId);
