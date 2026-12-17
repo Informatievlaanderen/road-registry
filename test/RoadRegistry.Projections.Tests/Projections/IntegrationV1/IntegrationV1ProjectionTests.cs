@@ -97,18 +97,6 @@ public class IntegrationV1ProjectionTests
         (await scenario.Query<RoadNodeRecord>()).Should().BeEmpty();
     }
 
-    // That event alone does not put it in integration_road_v2, so without this it would be in neither.
-    [Fact]
-    public async Task ARoadNodeOfWhichOnlyTheTypeWasChangedByV2Stays()
-    {
-        var scenario = Scenario();
-
-        await scenario.GivenAsync(ImportedNode());
-        await scenario.GivenAsync(new RoadNodeTypeWasChanged { RoadNodeId = new RoadNodeId(1), Type = RoadNodeTypeV2.Validatieknoop, Provenance = Provenance });
-
-        (await scenario.Find<RoadNodeRecord>(1))!.TypeId.Should().Be(RoadNodeType.EndNode.Translation.Identifier);
-    }
-
     [Theory]
     [InlineData(typeof(GradeSeparatedJunctionWasMigrated))]
     [InlineData(typeof(GradeSeparatedJunctionWasRemovedBecauseOfMigration))]

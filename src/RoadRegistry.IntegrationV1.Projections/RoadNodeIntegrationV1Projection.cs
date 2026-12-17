@@ -29,8 +29,7 @@ public class RoadNodeIntegrationV1Projection : RunnerDbContextRoadNetworkChanges
         When<IEvent<RoadNodeRemoved>>((context, e, ct) =>
             context.RoadNodes.MarkRemoved(e.Data.RoadNodeId, e.Data.Provenance, ct));
 
-        // Ingewonnen, or removed along with what was. A RoadNodeTypeWasChanged can reach a road node that is not migrated,
-        // but carries too little to start a row in integration_road_v2 with, so that road node stays here.
+        // Ingewonnen, or removed along with what was.
         When<IEvent<RoadNodeWasMigrated>>((context, e, ct) =>
             context.RoadNodes.Delete(e.Data.RoadNodeId.ToInt32(), ct));
 

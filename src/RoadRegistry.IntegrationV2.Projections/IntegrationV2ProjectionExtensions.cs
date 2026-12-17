@@ -29,13 +29,20 @@ public static class IntegrationV2ProjectionExtensions
         record.SetVersion(provenance);
     }
 
-    public static async Task Update<T>(this DbSet<T> set, object id, ProvenanceData provenance, Action<T> write, CancellationToken ct)
+    // Nothing is deleted here, so what is changed or removed has to have a row. Only an event that can be the first one of an
+    // object in V2 may find none, and has to ask for that.
+    public static async Task Update<T>(this DbSet<T> set, object id, ProvenanceData provenance, Action<T> write, CancellationToken ct, bool allowMissing = false)
         where T : IntegrationRecord
     {
         var record = await set.FindAsync([id], ct);
         if (record is null)
         {
-            return;
+            if (allowMissing)
+            {
+                return;
+            }
+
+            throw NotFound<T>(id);
         }
 
         write(record);
@@ -49,9 +56,15 @@ public static class IntegrationV2ProjectionExtensions
         return record is null ? null : Instant.FromDateTimeOffset(record.CreatedOnTimestamp);
     }
 
-    public static Task MarkRemoved<T>(this DbSet<T> set, object id, ProvenanceData provenance, CancellationToken ct)
+    public static Task MarkRemoved<T>(this DbSet<T> set, object id, ProvenanceData provenance, CancellationToken ct, bool allowMissing = false)
         where T : IntegrationRecord
     {
-        return set.Update(id, provenance, record => record.IsRemoved = true, ct);
+        return set.Update(id, provenance, record => record.IsRemoved = true, ct, allowMissing);
+    }
+
+    public static InvalidOperationException NotFound<T>(object id)
+        where T : IntegrationRecord
+    {
+        return new InvalidOperationException($"{typeof(T).Name} with id {id} is not found in the V2 integration database.");
     }
 }

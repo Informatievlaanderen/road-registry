@@ -59,7 +59,7 @@ public class RoadNodeIntegrationV2Projection : RunnerDbContextRoadNetworkChanges
 
         // A road node that was not ingewonnen before has no row here to flag.
         When<IEvent<RoadNodeWasRemovedBecauseOfMigration>>((context, e, ct) =>
-            context.RoadNodes.MarkRemoved(e.Data.RoadNodeId.ToInt32(), e.Data.Provenance, ct));
+            context.RoadNodes.MarkRemoved(e.Data.RoadNodeId.ToInt32(), e.Data.Provenance, ct, allowMissing: true));
 
         // Nothing to do: the RoadNodeWasMigrated that follows the correction takes the removal back.
         When<IEvent<RoadNodeRemovalWasCorrectedBecauseOfMigration>>((_, _, _) => Task.CompletedTask);

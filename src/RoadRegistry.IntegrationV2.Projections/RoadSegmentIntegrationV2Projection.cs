@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using Be.Vlaanderen.Basisregisters.GrAr.Provenance;
 using JasperFx.Events;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using NodaTime;
 using RoadRegistry.Extensions;
 using RoadRegistry.Infrastructure.MartenDb.Projections;
@@ -131,8 +130,9 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
 
         When<IEvent<RoadSegmentWasRemoved>>((context, e, ct) =>
             Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, Remove, ct));
+        // A road segment that was not ingewonnen before has no row here to flag.
         When<IEvent<RoadSegmentWasRemovedBecauseOfMigration>>((context, e, ct) =>
-            RemoveIfPresent(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, ct));
+            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, Remove, ct, allowMissing: true));
 
         // Nothing to do: the RoadSegmentWasMigrated that follows the correction takes the removal back.
         When<IEvent<RoadSegmentRemovalWasCorrectedBecauseOfMigration>>((_, _, _) => Task.CompletedTask);
@@ -214,29 +214,22 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         segment.SetVersion(provenance);
     }
 
-    private async Task Change(IntegrationV2Context context, int id, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct)
+    // See IntegrationV2ProjectionExtensions.Update for allowMissing.
+    private async Task Change(IntegrationV2Context context, int id, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct, bool allowMissing = false)
     {
         var segment = await Find(context, id, ct);
         if (segment is null)
         {
-            // There is nothing to apply the change to, and the event does not carry the rest of the road segment.
-            Logger?.LogWarning("Road segment {RoadSegmentId} is changed but is not in the integration database.", id);
-            return;
+            if (allowMissing)
+            {
+                return;
+            }
+
+            throw IntegrationV2ProjectionExtensions.NotFound<RoadSegmentRecord>(id);
         }
 
         write(segment);
         segment.SetVersion(provenance);
-    }
-
-    // A road segment that was not ingewonnen before has no row here to flag, which is as it should be.
-    private async Task RemoveIfPresent(IntegrationV2Context context, int id, ProvenanceData provenance, CancellationToken ct)
-    {
-        var segment = await Find(context, id, ct);
-        if (segment is not null)
-        {
-            Remove(segment);
-            segment.SetVersion(provenance);
-        }
     }
 
     // Becomes part of the network: the event carries the road segment as it was realized.
