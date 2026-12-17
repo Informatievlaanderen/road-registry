@@ -6,11 +6,13 @@ using System.Threading.Tasks;
 using Be.Vlaanderen.Basisregisters.GrAr.Provenance;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using RoadRegistry.Extensions;
 using RoadRegistry.Infrastructure.MartenDb.Projections;
 using RoadRegistry.IntegrationV1.Projections;
 using RoadRegistry.IntegrationV1.Schema.Records;
 using RoadRegistry.Projections.Tests.Projections.IntegrationV2;
+using RoadRegistry.Projections.Tests.Projections.ReadProjections;
 using RoadRegistry.RoadSegment.Events.V1;
 using RoadRegistry.RoadSegment.Events.V1.ValueObjects;
 using RoadRegistry.RoadSegment.Events.V2;
@@ -243,6 +245,93 @@ public class RoadSegmentIntegrationV1ProjectionTests
         await importedEarlier.GivenAsync(Imported());
         await importedEarlier.GivenAsync(road, @event, road);
         await AssertNothingIsLeft(importedEarlier);
+    }
+
+    // The same as in the projections of the Integration.ProjectionHost.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenUnknown_ThenOnlyAChangeThatCarriesTheWholeRoadSegmentOrARemovalPasses(bool prefetchBatches)
+    {
+        object[] failing =
+        [
+            StreetNamesChanged(),
+            new RoadSegmentAddedToEuropeanRoad { RoadSegmentId = 1, AttributeId = 42, TemporaryAttributeId = 1, Number = "E19", RoadSegmentVersion = 2, Provenance = Provenance }
+        ];
+        foreach (var @event in failing)
+        {
+            var act = () => Scenario(prefetchBatches).GivenAsync(@event);
+
+            await act.Should().ThrowAsync<InvalidOperationException>(@event.GetType().Name).WithMessage("RoadSegmentRecord with id 1 is not found*");
+        }
+
+        var scenario = Scenario(prefetchBatches);
+        await scenario.GivenAsync(
+            new RoadSegmentRemoved { RoadSegmentId = 1, GeometryDrawMethod = RoadSegmentGeometryDrawMethod.Measured, Provenance = Provenance },
+            new RoadSegmentRemovedFromEuropeanRoad { RoadSegmentId = 1, AttributeId = 42, Number = "E19", RoadSegmentVersion = null, Provenance = Provenance });
+        await AssertNothingIsLeft(scenario);
+
+        await scenario.GivenAsync(Modified());
+        var segment = await Load(scenario);
+        segment.Version.Should().Be(2);
+        segment.CreatedOnTimestamp.Should().Be(Provenance.Timestamp.ToDateTimeOffset());
+        segment.IsRemoved.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task WhenChangedInV1AfterItIsIngewonnen_ThenItIsSkippedAndLoggedAsAnError(bool prefetchBatches, bool sameBatch)
+    {
+        var logger = new CapturingLogger<RoadSegmentIntegrationV1ProjectionTests>();
+        var scenario = new IntegrationV1ProjectionScenario(new RoadSegmentIntegrationV1Projection { Logger = logger }) { PrefetchBatches = prefetchBatches };
+
+        await Given(scenario, sameBatch, Imported(), Migrated(), Modified(), StreetNamesChanged());
+
+        await AssertNothingIsLeft(scenario);
+        logger.Entries.Should().HaveCount(2).And.OnlyContain(x => x.Level == LogLevel.Error && x.Message.Contains("already ingewonnen"));
+    }
+
+    private RoadSegmentStreetNamesChanged StreetNamesChanged()
+    {
+        return new RoadSegmentStreetNamesChanged
+        {
+            RoadSegmentId = 1,
+            GeometryDrawMethod = RoadSegmentGeometryDrawMethod.Measured,
+            Version = 3,
+            LeftSideStreetNameId = 456,
+            RightSideStreetNameId = null,
+            Provenance = Provenance
+        };
+    }
+
+    private RoadSegmentModified Modified()
+    {
+        return new RoadSegmentModified
+        {
+            RoadSegmentId = 1,
+            OriginalId = null,
+            ConvertedFromOutlined = false,
+            Version = 2,
+            GeometryVersion = 2,
+            Geometry = _testData.Segment1Added.Geometry.EnsureLambert72(),
+            GeometryDrawMethod = RoadSegmentGeometryDrawMethod.Measured,
+            Status = RoadSegmentStatus.InUse,
+            Morphology = RoadSegmentMorphology.Motorway,
+            Category = RoadSegmentCategory.EuropeanMainRoad,
+            AccessRestriction = RoadSegmentAccessRestriction.PublicRoad,
+            StartNodeId = 1,
+            EndNodeId = 2,
+            LeftSide = new RoadSegmentSideAttributes { StreetNameId = 123 },
+            RightSide = new RoadSegmentSideAttributes { StreetNameId = null },
+            MaintenanceAuthority = new MaintenanceAuthority { Code = "44021", Name = "Gent" },
+            Lanes = [],
+            Surfaces = [],
+            Widths = [],
+            Provenance = Provenance
+        };
     }
 
     private static async Task AssertNothingIsLeft(IntegrationV1ProjectionScenario scenario)

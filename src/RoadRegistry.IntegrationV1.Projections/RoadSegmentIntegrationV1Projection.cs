@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using Be.Vlaanderen.Basisregisters.GrAr.Provenance;
 using JasperFx.Events;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using NodaTime;
 using RoadRegistry.Extensions;
 using RoadRegistry.Infrastructure.MartenDb.Projections;
@@ -85,9 +84,9 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
                 segment.SetVersion(e.Data.Provenance);
             }, ct));
 
-        // The road numbers have events of their own.
+        // Carries the whole road segment, so it can also start one. The road numbers have events of their own.
         When<IEvent<RoadSegmentModified>>((context, e, ct) =>
-            Modify(context, e.Data.RoadSegmentId, e.Data.Version, e.Data.Provenance, segment =>
+            AddOrModify(context, e.Data.RoadSegmentId, e.Data.Version, e.Data.Provenance, segment =>
             {
                 SetAttributes(segment, e.Data.Status, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.MaintenanceAuthority);
                 SetMethod(segment, e.Data.GeometryDrawMethod);
@@ -163,7 +162,7 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
                 Remove(segment.EuropeanRoads, e.Data.Provenance);
                 Remove(segment.NationalRoads, e.Data.Provenance);
                 Remove(segment.NumberedRoads, e.Data.Provenance);
-            }, ct));
+            }, ct, allowMissing: true));
 
         // Does not remove the road segment: in the old system it moved to another SqlStreamStore stream when its
         // geometry stopped being outlined, and only the outlined variant was removed.
@@ -241,6 +240,26 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
         write(segment);
     }
 
+    private async Task AddOrModify(IntegrationV1Context context, int id, int version, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct)
+    {
+        var segment = await Find(context, id, ct);
+        if (segment is null)
+        {
+            if (await context.SkipBecauseMigrated<RoadSegmentRecord>(id, Logger, ct))
+            {
+                return;
+            }
+
+            segment = new RoadSegmentRecord { Id = id };
+            segment.SetCreatedOn(provenance);
+            context.RoadSegments.Add(segment);
+        }
+
+        write(segment);
+        segment.Version = version;
+        segment.SetVersion(provenance);
+    }
+
     private Task Modify(IntegrationV1Context context, int id, int version, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct)
     {
         return Update(context, id, segment =>
@@ -256,17 +275,21 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
     {
         return version is not null
             ? Modify(context, id, version.Value, provenance, write, ct)
-            : Update(context, id, write, ct);
+            : Update(context, id, write, ct, allowMissing: true);
     }
 
-    private async Task Update(IntegrationV1Context context, int id, Action<RoadSegmentRecord> write, CancellationToken ct)
+    // See IntegrationV1ProjectionExtensions.Update.
+    private async Task Update(IntegrationV1Context context, int id, Action<RoadSegmentRecord> write, CancellationToken ct, bool allowMissing = false)
     {
         var segment = await Find(context, id, ct);
         if (segment is null)
         {
-            // There is nothing to apply the change to, and the event does not carry the rest of the road segment.
-            Logger?.LogWarning("Road segment {RoadSegmentId} is changed but is not in the V1 integration database.", id);
-            return;
+            if (await context.SkipBecauseMigrated<RoadSegmentRecord>(id, Logger, ct) || allowMissing)
+            {
+                return;
+            }
+
+            throw IntegrationV1ProjectionExtensions.NotFound<RoadSegmentRecord>(id);
         }
 
         write(segment);
@@ -285,6 +308,7 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
         // What this batch added to the road segment has to be known before it can go along with it.
         context.Entry(segment).DetectChanges();
         context.RoadSegments.Remove(segment);
+        await context.RememberMigrated<RoadSegmentRecord>(id, ct);
     }
 
     // Null is "not carried by the event": what the road segment has is kept.

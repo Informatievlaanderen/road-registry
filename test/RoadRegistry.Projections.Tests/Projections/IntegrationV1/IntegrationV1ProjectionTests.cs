@@ -4,12 +4,14 @@ using System;
 using System.Threading.Tasks;
 using Be.Vlaanderen.Basisregisters.GrAr.Provenance;
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
 using RoadRegistry.Extensions;
 using RoadRegistry.GradeSeparatedJunction.Events.V1;
 using RoadRegistry.GradeSeparatedJunction.Events.V2;
 using RoadRegistry.IntegrationV1.Projections;
 using RoadRegistry.IntegrationV1.Schema.Records;
 using RoadRegistry.Projections.Tests.Projections.IntegrationV2;
+using RoadRegistry.Projections.Tests.Projections.ReadProjections;
 using RoadRegistry.RoadNode.Events.V1;
 using RoadRegistry.RoadNode.Events.V2;
 using RoadRegistry.Tests.AggregateTests;
@@ -142,6 +144,75 @@ public class IntegrationV1ProjectionTests
         await scenario.GivenAsync(Array.Find(events, x => x.GetType() == eventType)!);
 
         (await scenario.Query<GradeSeparatedJunctionRecord>()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task WhatIsUnknownCannotBeChangedButItsRemovalIsSkipped()
+    {
+        foreach (var @event in new object[] { ModifiedNode(), ModifiedJunction() })
+        {
+            var act = () => Scenario().GivenAsync(@event);
+
+            await act.Should().ThrowAsync<InvalidOperationException>(@event.GetType().Name).WithMessage("*Record with id 1 is not found*");
+        }
+
+        var scenario = Scenario();
+        await scenario.GivenAsync(
+            new RoadNodeRemoved { RoadNodeId = 1, Provenance = Provenance },
+            new GradeSeparatedJunctionRemoved { Id = 1, Provenance = Provenance });
+
+        (await scenario.Query<RoadNodeRecord>()).Should().BeEmpty();
+        (await scenario.Query<GradeSeparatedJunctionRecord>()).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AV1ChangeToWhatIsIngewonnenIsSkippedAndLoggedAsAnError(bool sameBatch)
+    {
+        var logger = new CapturingLogger<IntegrationV1ProjectionTests>();
+        var scenario = new IntegrationV1ProjectionScenario(
+            new RoadNodeIntegrationV1Projection { Logger = logger },
+            new GradeSeparatedJunctionIntegrationV1Projection { Logger = logger });
+        object[] ingewonnen =
+        [
+            ImportedNode(),
+            new GradeSeparatedJunctionAdded { Id = 1, TemporaryId = 1, LowerRoadSegmentId = 10, UpperRoadSegmentId = 20, Type = GradeSeparatedJunctionType.Bridge, Geometry = null, Provenance = Provenance },
+            new RoadNodeWasMigrated { RoadNodeId = new RoadNodeId(1), Geometry = _testData.Segment1StartNodeAdded.Geometry, Grensknoop = false, Provenance = Provenance },
+            new GradeSeparatedJunctionWasRemovedBecauseOfMigration { GradeSeparatedJunctionId = new GradeSeparatedJunctionId(1), Provenance = Provenance }
+        ];
+        object[] late = [ModifiedNode(), ModifiedJunction(), new RoadNodeRemoved { RoadNodeId = 1, Provenance = Provenance }];
+
+        if (sameBatch)
+        {
+            await scenario.GivenAsync([.. ingewonnen, .. late]);
+        }
+        else
+        {
+            await scenario.GivenAsync(ingewonnen);
+            await scenario.GivenAsync(late);
+        }
+
+        (await scenario.Query<RoadNodeRecord>()).Should().BeEmpty();
+        (await scenario.Query<GradeSeparatedJunctionRecord>()).Should().BeEmpty();
+        logger.Entries.Should().HaveCount(3).And.OnlyContain(x => x.Level == LogLevel.Error && x.Message.Contains("already ingewonnen"));
+    }
+
+    private RoadNodeModified ModifiedNode()
+    {
+        return new RoadNodeModified
+        {
+            RoadNodeId = 1,
+            Geometry = _testData.Segment1EndNodeAdded.Geometry.EnsureLambert72(),
+            Type = RoadNodeType.FakeNode,
+            Version = 2,
+            Provenance = Provenance
+        };
+    }
+
+    private GradeSeparatedJunctionModified ModifiedJunction()
+    {
+        return new GradeSeparatedJunctionModified { Id = 1, LowerRoadSegmentId = 10, UpperRoadSegmentId = 30, Type = GradeSeparatedJunctionType.Tunnel, Provenance = Provenance };
     }
 
     private ImportedRoadNode ImportedNode()

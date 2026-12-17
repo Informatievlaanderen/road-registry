@@ -22,27 +22,27 @@ public class GradeSeparatedJunctionIntegrationV1Projection : RunnerDbContextRoad
             Add(context, e.Data.Id, e.Data.LowerRoadSegmentId, e.Data.UpperRoadSegmentId, e.Data.Type, e.Data.Provenance, ct));
 
         When<IEvent<GradeSeparatedJunctionModified>>((context, e, ct) =>
-            context.GradeSeparatedJunctions.Update(e.Data.Id, e.Data.Provenance,
-                record => Write(record, e.Data.LowerRoadSegmentId, e.Data.UpperRoadSegmentId, e.Data.Type), ct));
+            context.Update<GradeSeparatedJunctionRecord>(e.Data.Id, e.Data.Provenance,
+                record => Write(record, e.Data.LowerRoadSegmentId, e.Data.UpperRoadSegmentId, e.Data.Type), Logger, ct));
 
         // The V1 structure has no geometry for a junction.
         When<IEvent<GradeSeparatedJunctionGeometryModified>>((_, _, _) => Task.CompletedTask);
 
         When<IEvent<GradeSeparatedJunctionRemoved>>((context, e, ct) =>
-            context.GradeSeparatedJunctions.MarkRemoved(e.Data.Id, e.Data.Provenance, ct));
+            context.MarkRemoved<GradeSeparatedJunctionRecord>(e.Data.Id, e.Data.Provenance, Logger, ct));
 
         // Ingewonnen, or gone because a road segment it was on is.
         When<IEvent<GradeSeparatedJunctionWasMigrated>>((context, e, ct) =>
-            context.GradeSeparatedJunctions.Delete(e.Data.GradeSeparatedJunctionId.ToInt32(), ct));
+            context.Delete<GradeSeparatedJunctionRecord>(e.Data.GradeSeparatedJunctionId.ToInt32(), ct));
 
         When<IEvent<GradeSeparatedJunctionWasRemovedBecauseOfMigration>>((context, e, ct) =>
-            context.GradeSeparatedJunctions.Delete(e.Data.GradeSeparatedJunctionId.ToInt32(), ct));
+            context.Delete<GradeSeparatedJunctionRecord>(e.Data.GradeSeparatedJunctionId.ToInt32(), ct));
 
         When<IEvent<GradeSeparatedJunctionWasRemoved>>((context, e, ct) =>
-            context.GradeSeparatedJunctions.Delete(e.Data.GradeSeparatedJunctionId.ToInt32(), ct));
+            context.Delete<GradeSeparatedJunctionRecord>(e.Data.GradeSeparatedJunctionId.ToInt32(), ct));
 
         When<IEvent<GradeSeparatedJunctionWasChangedToGradeJunction>>((context, e, ct) =>
-            context.GradeSeparatedJunctions.Delete(e.Data.GradeSeparatedJunctionId.ToInt32(), ct));
+            context.Delete<GradeSeparatedJunctionRecord>(e.Data.GradeSeparatedJunctionId.ToInt32(), ct));
     }
 
     private static Task Add(IntegrationV1Context context, int id, int lowerRoadSegmentId, int upperRoadSegmentId, string type, ProvenanceData provenance, CancellationToken ct)

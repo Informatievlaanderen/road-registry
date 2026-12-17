@@ -41,6 +41,19 @@ namespace RoadRegistry.IntegrationV1.Schema.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "migrated_object",
+                schema: "integration_road_v1",
+                columns: table => new
+                {
+                    object_type = table.Column<string>(type: "text", nullable: false),
+                    id = table.Column<int>(type: "integer", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_migrated_object", x => new { x.object_type, x.id });
+                });
+
+            migrationBuilder.CreateTable(
                 name: "ProjectionStates",
                 schema: "integration_road_v1",
                 columns: table => new
@@ -584,6 +597,10 @@ namespace RoadRegistry.IntegrationV1.Schema.Migrations
         {
             migrationBuilder.DropTable(
                 name: "grade_separated_junction_latest_items",
+                schema: "integration_road_v1");
+
+            migrationBuilder.DropTable(
+                name: "migrated_object",
                 schema: "integration_road_v1");
 
             migrationBuilder.DropTable(
