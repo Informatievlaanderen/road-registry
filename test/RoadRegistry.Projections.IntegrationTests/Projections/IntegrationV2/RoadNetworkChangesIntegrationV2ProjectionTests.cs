@@ -55,19 +55,19 @@ public class RoadNetworkChangesIntegrationV2ProjectionTests : IClassFixture<Data
                     .OrderBy(x => x.Id)
                     .ToListAsync();
                 segments.Select(x => (x.Id, x.IsRemoved)).Should().Equal((1, false), (2, true));
-                segments[0].DynamicAttributes.Morphologies.Should().HaveCount(testData.Segment1Added.Morphology.Values.Count);
-                segments[0].DynamicAttributes.CarTrafficDirections.Should().NotBeEmpty();
+                segments[0].Attributes.Morphology.Should().HaveCount(testData.Segment1Added.Morphology.Values.Count);
+                segments[0].Attributes.CarTrafficDirection.Should().NotBeEmpty();
                 segments[0].Geometry.SRID.Should().Be(3812);
                 segments[0].CreatedOnTimestamp.Should().BeCloseTo(testData.Segment1Added.Provenance.Timestamp.ToDateTimeOffset(), TimeSpan.FromMilliseconds(1));
-                segments[1].DynamicAttributes.StreetNames.Should().NotBeEmpty();
+                segments[1].Attributes.StreetNameId.Should().NotBeEmpty();
 
                 // How a query on the json document, such as a suspicious case, gets to a street name.
                 var linkedToStreetName = await context.Database
                     .SqlQuery<int>($"""
                         SELECT DISTINCT rs.id AS "Value"
                         FROM integration_road_v2.road_segment_latest_items rs
-                        CROSS JOIN jsonb_array_elements(rs.dynamic_attributes -> 'streetNames') sn
-                        WHERE (sn ->> 'streetNameId')::int = {testData.Segment1Added.StreetNameId.Values.First().Value.ToInt32()}
+                        CROSS JOIN jsonb_array_elements(rs.attributes -> 'streetNameId') sn
+                        WHERE (sn ->> 'value')::int = {testData.Segment1Added.StreetNameId.Values.First().Value.ToInt32()}
                         """)
                     .ToListAsync();
                 linkedToStreetName.Should().Contain(1);

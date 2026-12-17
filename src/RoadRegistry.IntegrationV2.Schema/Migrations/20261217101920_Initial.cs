@@ -134,11 +134,9 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                     id = table.Column<int>(type: "integer", nullable: false),
                     status_id = table.Column<int>(type: "integer", nullable: false),
                     status_label = table.Column<string>(type: "text", nullable: false),
-                    method_id = table.Column<int>(type: "integer", nullable: false),
-                    method_label = table.Column<string>(type: "text", nullable: false),
                     start_node_id = table.Column<int>(type: "integer", nullable: true),
                     end_node_id = table.Column<int>(type: "integer", nullable: true),
-                    dynamic_attributes = table.Column<string>(type: "jsonb", nullable: false),
+                    attributes = table.Column<string>(type: "jsonb", nullable: false),
                     is_removed = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
                     organization_id = table.Column<string>(type: "text", nullable: true),
                     version_as_string = table.Column<string>(type: "text", nullable: false),
@@ -291,12 +289,6 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                 schema: "integration_road_v2",
                 table: "road_segment_latest_items",
                 column: "is_removed");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_road_segment_latest_items_method_id",
-                schema: "integration_road_v2",
-                table: "road_segment_latest_items",
-                column: "method_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_road_segment_latest_items_start_node_id",

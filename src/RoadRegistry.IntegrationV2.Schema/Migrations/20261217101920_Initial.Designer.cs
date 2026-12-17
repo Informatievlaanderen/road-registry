@@ -13,7 +13,7 @@ using RoadRegistry.IntegrationV2.Schema;
 namespace RoadRegistry.IntegrationV2.Schema.Migrations
 {
     [DbContext(typeof(IntegrationV2Context))]
-    [Migration("20261217100814_Initial")]
+    [Migration("20261217101920_Initial")]
     partial class Initial
     {
         /// <inheritdoc />
@@ -340,6 +340,11 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("id");
 
+                    b.Property<string>("Attributes")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("attributes");
+
                     b.Property<double>("BoundingBoxMaximumX")
                         .HasColumnType("double precision")
                         .HasColumnName("bounding_box_maximum_x");
@@ -365,11 +370,6 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_on_timestamp");
 
-                    b.Property<string>("DynamicAttributes")
-                        .IsRequired()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("dynamic_attributes");
-
                     b.Property<int?>("EndNodeId")
                         .HasColumnType("integer")
                         .HasColumnName("end_node_id");
@@ -384,15 +384,6 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("is_removed");
-
-                    b.Property<int>("MethodId")
-                        .HasColumnType("integer")
-                        .HasColumnName("method_id");
-
-                    b.Property<string>("MethodLabel")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("method_label");
 
                     b.Property<string>("OrganizationId")
                         .HasColumnType("text")
@@ -429,8 +420,6 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Geometry"), "GIST");
 
                     b.HasIndex("IsRemoved");
-
-                    b.HasIndex("MethodId");
 
                     b.HasIndex("StartNodeId");
 
