@@ -1,0 +1,39 @@
+namespace RoadRegistry.IntegrationV2.Schema;
+
+using System;
+using BackOffice;
+using Be.Vlaanderen.Basisregisters.ProjectionHandling.Runner;
+using Microsoft.EntityFrameworkCore;
+using Records;
+
+// The integration database (PostgreSQL) read model, filled from Marten by RoadNetworkChangesIntegrationV2Projection.
+//
+// Holds what is ingewonnen, in the V2 structure; what is not is in the IntegrationV1Context, in the V1 structure. Each has
+// a schema, a context and a project of its own: a rebuild truncates every table its context maps, RunnerDbContext applies
+// every entity configuration in its context's assembly, and V1 can be removed as a whole once everything is ingewonnen.
+public class IntegrationV2Context : RunnerDbContext<IntegrationV2Context>
+{
+    public IntegrationV2Context()
+    {
+    }
+
+    // This needs to be DbContextOptions<T> for Autofac!
+    public IntegrationV2Context(DbContextOptions<IntegrationV2Context> options)
+        : base(options)
+    {
+        // A batch writes thousands of rows in one SaveChanges, which can run past the thirty second default.
+        if (Database.IsRelational())
+        {
+            Database.SetCommandTimeout(TimeSpan.FromMinutes(10));
+        }
+    }
+
+    public override string ProjectionStateSchema => WellKnownSchemas.IntegrationV2Schema;
+
+    public DbSet<OrganizationRecord> Organizations { get; set; }
+    public DbSet<RoadNodeRecord> RoadNodes { get; set; }
+    public DbSet<RoadSegmentRecord> RoadSegments { get; set; }
+    public DbSet<GradeJunctionRecord> GradeJunctions { get; set; }
+    public DbSet<GradeSeparatedJunctionRecord> GradeSeparatedJunctions { get; set; }
+    public DbSet<V1CreatedOnRecord> V1CreatedOn { get; set; }
+}

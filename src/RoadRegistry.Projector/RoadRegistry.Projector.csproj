@@ -20,6 +20,10 @@
     <ProjectReference Include="..\RoadRegistry.Extracts.Projections\RoadRegistry.Extracts.Projections.csproj" />
     <ProjectReference Include="..\RoadRegistry.Hosts\RoadRegistry.Hosts.csproj" />
     <ProjectReference Include="..\RoadRegistry.Integration.Schema\RoadRegistry.Integration.Schema.csproj" />
+    <ProjectReference Include="..\RoadRegistry.IntegrationV1.Schema\RoadRegistry.IntegrationV1.Schema.csproj" />
+    <ProjectReference Include="..\RoadRegistry.IntegrationV2.Schema\RoadRegistry.IntegrationV2.Schema.csproj" />
+    <ProjectReference Include="..\RoadRegistry.IntegrationV1.Projections\RoadRegistry.IntegrationV1.Projections.csproj" />
+    <ProjectReference Include="..\RoadRegistry.IntegrationV2.Projections\RoadRegistry.IntegrationV2.Projections.csproj" />
     <ProjectReference Include="..\RoadRegistry.MartenMigration.Projections\RoadRegistry.MartenMigration.Projections.csproj" />
     <ProjectReference Include="..\RoadRegistry.Read.Projections\RoadRegistry.Read.Projections.csproj" />
     <ProjectReference Include="..\RoadRegistry.Pbs.Schema\RoadRegistry.Pbs.Schema.csproj" />

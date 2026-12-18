@@ -2,6 +2,8 @@ namespace RoadRegistry.Projector.Tests.Projections;
 
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using RoadRegistry.IntegrationV1.Schema;
+using RoadRegistry.IntegrationV2.Schema;
 using RoadRegistry.Projector.Projections;
 using RoadRegistry.WmsWfsV1Inwinning;
 using RoadRegistry.WmsWfsV1Inwinning.Records;
@@ -47,5 +49,33 @@ public class TablesToTruncateTests
 
         tables.Should().Contain("[road].[Wegsegmenten]")
             .And.NotContain(table => table.EndsWith("[ProjectionStates]"));
+    }
+
+    [Fact]
+    public void IntegrationV1TruncatesOnlyItsOwnSchema()
+    {
+        using var context = new IntegrationV1Context(new DbContextOptionsBuilder<IntegrationV1Context>()
+            .UseNpgsql("Host=localhost;Database=unused", o => o.UseNetTopologySuite())
+            .Options);
+
+        var tables = ProjectionsController.GetTablesToTruncate(context, excludeEntity: null);
+
+        tables.Should().Contain("integration_road_v1.road_segment_latest_items")
+            .And.OnlyContain(table => table.StartsWith("integration_road_v1."))
+            .And.Contain("integration_road_v1.migrated_object");
+    }
+
+    [Fact]
+    public void IntegrationV2TruncatesOnlyItsOwnSchema()
+    {
+        using var context = new IntegrationV2Context(new DbContextOptionsBuilder<IntegrationV2Context>()
+            .UseNpgsql("Host=localhost;Database=unused", o => o.UseNetTopologySuite())
+            .Options);
+
+        var tables = ProjectionsController.GetTablesToTruncate(context, excludeEntity: null);
+
+        tables.Should().Contain("integration_road_v2.road_segment_latest_items")
+            .And.OnlyContain(table => table.StartsWith("integration_road_v2."))
+            .And.Contain("integration_road_v2.v1_created_on");
     }
 }

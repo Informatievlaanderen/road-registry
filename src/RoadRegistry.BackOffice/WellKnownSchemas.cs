@@ -7,6 +7,8 @@ public static class WellKnownSchemas
     public const string EditorMetricsSchema = "RoadRegistryEditorMetrics";
     public const string EditorSchema = "RoadRegistryEditor";
     public const string IntegrationSchema = "integration_road";
+    public const string IntegrationV1Schema = "integration_road_v1";
+    public const string IntegrationV2Schema = "integration_road_v2";
     public const string ExtractsSchema = "RoadRegistryExtracts";
     public const string EventHostSchema = "RoadRegistryBackOfficeEventHost";
     public const string EventSchema = "RoadRegistry";

@@ -32,6 +32,10 @@ using RoadRegistry.Integration.Schema;
 using RoadRegistry.MartenMigration.Projections;
 using RoadRegistry.Pbs.Projections;
 using RoadRegistry.Pbs.Schema;
+using RoadRegistry.IntegrationV1.Projections;
+using RoadRegistry.IntegrationV1.Schema;
+using RoadRegistry.IntegrationV2.Projections;
+using RoadRegistry.IntegrationV2.Schema;
 using RoadRegistry.WmsWfsV1Inwinning;
 using RoadRegistry.WmsWfsV1Inwinning.Projections;
 using RoadRegistry.WmsWfsV2.Projections;
@@ -190,6 +194,18 @@ public class Startup
                     // What the V1 WMS/WFS leave out because it is ingewonnen; goes with the V1 data.
                     options.AddRoadNetworkChangesProjection(new RoadNetworkChangesWmsWfsV1InwinningProjection(batchSize, sp.GetRequiredService<ILoggerFactory>(), sp.GetRequiredService<IDbContextFactory<WmsWfsV1InwinningContext>>(), GetCatchUpOptions(nameof(RoadNetworkChangesWmsWfsV1InwinningProjection))));
                 }
+
+                if (projectionOptions.IntegrationV1.Enabled)
+                {
+                    var batchSize = _configuration.GetRequiredValue<int>($"{nameof(RoadNetworkChangesIntegrationV1Projection)}:BatchSize");
+                    options.AddRoadNetworkChangesProjection(new RoadNetworkChangesIntegrationV1Projection(batchSize, sp.GetRequiredService<ILoggerFactory>(), sp.GetRequiredService<IDbContextFactory<IntegrationV1Context>>(), GetCatchUpOptions(nameof(RoadNetworkChangesIntegrationV1Projection))));
+                }
+
+                if (projectionOptions.IntegrationV2.Enabled)
+                {
+                    var batchSize = _configuration.GetRequiredValue<int>($"{nameof(RoadNetworkChangesIntegrationV2Projection)}:BatchSize");
+                    options.AddRoadNetworkChangesProjection(new RoadNetworkChangesIntegrationV2Projection(batchSize, sp.GetRequiredService<ILoggerFactory>(), sp.GetRequiredService<IDbContextFactory<IntegrationV2Context>>(), GetCatchUpOptions(nameof(RoadNetworkChangesIntegrationV2Projection))));
+                }
             }).Services
             .AddMartenDatabaseMigrator()
             .AddSingleton<MartenProjectionDaemonAccessor>()
@@ -251,6 +267,20 @@ public class Startup
                     () => new WmsWfsV2Context(BuildSqlServerOptions<WmsWfsV2Context>(sp, WellKnownConnectionNames.WmsWfsV2Projections, WellKnownSchemas.WmsWfsV2TempSchema))));
         }
 
+        if (projectionOptions.IntegrationV1.Enabled)
+        {
+            services
+                .AddDbContextFactory<IntegrationV1Context>(ConfigureIntegrationDatabase)
+                .AddSingleton<IDbMigratorFactory, IntegrationV1ContextMigratorFactory>();
+        }
+
+        if (projectionOptions.IntegrationV2.Enabled)
+        {
+            services
+                .AddDbContextFactory<IntegrationV2Context>(ConfigureIntegrationDatabase)
+                .AddSingleton<IDbMigratorFactory, IntegrationV2ContextMigratorFactory>();
+        }
+
         // extracts projections until GRB has been migrated
         {
 	        services
@@ -272,6 +302,14 @@ public class Startup
         }
 
         AddShadowReadModels(services, projectionOptions);
+    }
+
+    private static void ConfigureIntegrationDatabase(IServiceProvider sp, DbContextOptionsBuilder options)
+    {
+        var connectionString = sp.GetRequiredService<IConfiguration>().GetRequiredConnectionString(WellKnownConnectionNames.IntegrationProjections);
+        options.UseNpgsql(connectionString, o => o
+            .EnableRetryOnFailure()
+            .UseNetTopologySuite());
     }
 
     // The shadow read models: created before the daemon starts when their projection runs, and promoted through

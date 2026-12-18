@@ -125,6 +125,16 @@ public class ApiModule : Module
                 RegisterWmsWfsV2ShadowMartenProjection();
             }
         }
+
+        if (projectionOptions.IntegrationV1.Enabled)
+        {
+            RegisterIntegrationV1MartenProjection();
+        }
+
+        if (projectionOptions.IntegrationV2.Enabled)
+        {
+            RegisterIntegrationV2MartenProjection();
+        }
     }
 
     private void RegisterProducerSnapshotProjection()
@@ -449,6 +459,28 @@ public class ApiModule : Module
             Id = WellKnownProjectionStateNames.RoadNetworkChangesWmsWfsV1InwinningProjection,
             Name = "V1 - WMS/WFS ingewonnen",
             Description = "Markeert de ingewonnen wegsegmenten en wegknopen in de V1 WMS/WFS als IsV2; wordt verwijderd als er geen V1-data meer is.",
+            FallbackDesiredState = "subscribed"
+        });
+    }
+
+    private void RegisterIntegrationV1MartenProjection()
+    {
+        _martenProjections.Add(new ProjectionDetail
+        {
+            Id = WellKnownProjectionStateNames.RoadNetworkChangesIntegrationV1Projection,
+            Name = "V1 - Integratie",
+            Description = string.Empty,
+            FallbackDesiredState = "subscribed"
+        });
+    }
+
+    private void RegisterIntegrationV2MartenProjection()
+    {
+        _martenProjections.Add(new ProjectionDetail
+        {
+            Id = WellKnownProjectionStateNames.RoadNetworkChangesIntegrationV2Projection,
+            Name = "V2 - Integratie",
+            Description = string.Empty,
             FallbackDesiredState = "subscribed"
         });
     }
