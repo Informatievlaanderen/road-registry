@@ -42,5 +42,12 @@ public sealed record RoadNetworkIds(
     IReadOnlyCollection<GradeSeparatedJunctionId> GradeSeparatedJunctionIds,
     IReadOnlyCollection<GradeJunctionId> GradeJunctionIds)
 {
+    // The road segments named in order to be removed. Each of them is also in RoadSegmentIds; they are named a second
+    // time here because removing a road segment says something about the road nodes it ran to, and nobody names
+    // those: an inwinning leaves out a road node across its border once none of its own roads runs to it any more.
+    // What becomes of such a road node depends on every other road segment that still runs to it, so those come
+    // along for these.
+    public IReadOnlyCollection<RoadSegmentId> RemovedRoadSegmentIds { get; init; } = [];
+
     public bool IsEmpty => RoadNodeIds.Count == 0 && RoadSegmentIds.Count == 0 && GradeSeparatedJunctionIds.Count == 0 && GradeJunctionIds.Count == 0;
 }

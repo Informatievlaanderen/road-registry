@@ -174,22 +174,55 @@ public partial class ScopedRoadNetwork
     // type is not uploaded but derived from what hangs off it, and it is this verification that derives it - so it is
     // what turns a V1 node, which carries no type, into a V2 one. Skipping the non-migrated nodes here would leave
     // them without a type forever.
+    //
+    // With one exception: a road node that is not collected yet, that the change does not touch, and that it only
+    // reaches because a road of its own no longer runs there, while other roads that are not collected yet either
+    // still do. That is the road node across the border of an inwinning: the uploader removed the road that crossed
+    // it, the feature compare left the road node out because it is the neighbouring municipality's to collect, and
+    // the roads still running to it are the neighbour's. Deriving a type for it here would make it look collected
+    // without ever having been - HasMigrated() goes by the type - and the neighbour's upload would then modify it
+    // instead of collecting it. So it is left exactly as it was, for the upload that collects those roads.
+    //
+    // When no road at all is left at such a road node it is nobody's to collect any more, and it is verified like
+    // any other so the change is told that it leaves a road node behind without a road.
     private Problems VerifyRoadNodesTopologyAndUpdateTypeAfterChange(IRoadNetworkIdGenerator idGenerator, ScopedRoadNetworkChangeContext context, RoadSegmentMerging merging)
     {
         using var _ = context.Logger.TimeAction();
 
         var problems = Problems.None;
 
+        // The road nodes the change touched itself, and the ones a road it touched still runs to.
+        var ownRoadNodeIds = _roadNodes.Values.Where(x => x.HasChanges()).Select(x => x.RoadNodeId)
+            .Concat(_roadSegments.Values.Where(x => x.HasChanges() && !x.IsRemoved).SelectMany(x => x.GetNodeIds()))
+            .ToHashSet();
+
+        // Those, and the ones a road it touched ran to before: the road nodes of a removed road segment, which keeps
+        // them, and the ones a road segment was unhooked from.
         var roadNodes = _roadNodes.Values.Where(x => x.HasChanges()).Select(x => x.RoadNodeId)
             .Concat(_roadSegments.Values.Where(x => x.HasChanges()).SelectMany(x => x.GetNodeIds()))
             .Concat(context.UnhookedRoadNodeIds)
             .Distinct()
             .Select(x => _roadNodes[x])
             .Where(x => !x.IsRemoved)
+            .Where(x => ownRoadNodeIds.Contains(x.RoadNodeId) || !IsLeftForAnotherInwinningToCollect(x))
             .ToArray();
 
         return roadNodes
             .Aggregate(problems, (p, x) => p + x.VerifyTopologyAndUpdateType(_roadSegmentsSpatialIndex, idGenerator, context, merging));
+    }
+
+    private bool IsLeftForAnotherInwinningToCollect(RoadNode roadNode)
+    {
+        if (roadNode.HasMigrated())
+        {
+            return false;
+        }
+
+        var roadSegments = GetNonRemovedRoadSegments()
+            .Where(x => x.StartNodeId == roadNode.RoadNodeId || x.EndNodeId == roadNode.RoadNodeId)
+            .ToArray();
+
+        return roadSegments.Length > 0 && roadSegments.All(x => !x.HasMigrated());
     }
 
     private Problems VerifyRoadSegmentsTopologyAfterChange(ScopedRoadNetworkChangeContext context)

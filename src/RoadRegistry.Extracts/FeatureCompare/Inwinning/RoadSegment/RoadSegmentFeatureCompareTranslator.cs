@@ -9,6 +9,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using NetTopologySuite.Geometries;
+using NetTopologySuite.Geometries.Prepared;
 using NetTopologySuite.Index.Strtree;
 using RoadRegistry.Extensions;
 using RoadRegistry.Extracts.FeatureCompare.Inwinning.RoadNode;
@@ -89,6 +91,7 @@ public class RoadSegmentFeatureCompareTranslator : FeatureCompareTranslatorBase<
         problems.ThrowIfError();
 
         changes = ProcessSchijnknopen(changes, dynamicChangeFeatures.ConsumedRoadNodeIds, dynamicChangeFeatures.UsedRoadNodeIds, context);
+        changes = LeaveOutRoadNodesOutsideTransactionZoneWithoutRoadSegment(changes, changeFeatures, context);
         RemoveConsumedRoadSegments(extractFeatures, dynamicExtractFeatures, context);
 
         var processedLeveringRecords = ProcessLeveringRecordsInParallel(dynamicChangeFeatures.RoadSegments, dynamicExtractFeatures, streetNameContext, context, cancellationToken);
@@ -178,6 +181,71 @@ public class RoadSegmentFeatureCompareTranslator : FeatureCompareTranslatorBase<
             {
                 changes.AppendChange(removeRoadNodeChange);
             }
+        }
+
+        return changes;
+    }
+
+    // An extract holds every road segment that touches the transaction zone, together with both its road nodes. A road
+    // that crosses the border of the zone therefore brings along a road node that lies in the neighbouring municipality,
+    // and as long as that road is part of the upload the road node is collected with it.
+    //
+    // Once the uploader removes that road, nothing of the upload runs to the road node any more. It is left in the
+    // upload when the roads of the neighbour still meet there - those are only in the zip as integration data - and it
+    // is not this upload's to collect then: the neighbouring municipality collects it together with its own roads. So
+    // nothing at all is sent for it. Both conditions have to hold: a road node inside the zone that is left without a
+    // road is the uploader's own to clean up, and it is the road network's to say so.
+    //
+    // A road node the uploader removed is not touched here: that removal is sent, wherever the road node lies.
+    private TranslatedChanges LeaveOutRoadNodesOutsideTransactionZoneWithoutRoadSegment(
+        TranslatedChanges changes,
+        IReadOnlyCollection<Feature<RoadSegmentFeatureCompareWithFlatAttributes>> changeFeatures,
+        ZipArchiveEntryFeatureCompareTranslateContext context)
+    {
+        using var _ = _logger.TimeAction();
+
+        var transactionZone = PreparedGeometryFactory.Prepare(context.TransactionZone.Geometry.Value);
+
+        var roadNodesOutsideTransactionZone = changes
+            .OfType<ModifyRoadNodeChange>()
+            .Where(x => x.Geometry is not null && !transactionZone.Covers(x.Geometry.Value))
+            .ToArray();
+        if (roadNodesOutsideTransactionZone.Length == 0)
+        {
+            return changes;
+        }
+
+        // Every road of the upload counts, whatever its status: the question is whether the uploader still has a road
+        // there, not what kind of road node it makes.
+        var roadSegmentEndPoints = new STRtree<Coordinate>();
+        foreach (var coordinate in changeFeatures.SelectMany(x => new[] { x.Attributes.Geometry.Coordinates.First(), x.Attributes.Geometry.Coordinates.Last() }))
+        {
+            roadSegmentEndPoints.Insert(new Envelope(coordinate), coordinate);
+        }
+
+        roadSegmentEndPoints.Build();
+
+        var tolerance = VerificationContextTolerances.WithinRoadNodeBuffer.GeometryTolerance;
+
+        foreach (var roadNode in roadNodesOutsideTransactionZone)
+        {
+            var roadNodeCoordinate = roadNode.Geometry!.Value.Coordinate;
+            var searchEnvelope = new Envelope(roadNodeCoordinate);
+            searchEnvelope.ExpandBy(tolerance);
+
+            var hasRoadSegment = roadSegmentEndPoints
+                .Query(searchEnvelope)
+                .Any(x => x.Distance(roadNodeCoordinate) <= tolerance);
+            if (hasRoadSegment)
+            {
+                continue;
+            }
+
+            changes.TryRemoveModifyRoadNodeChange(roadNode.RoadNodeId);
+
+            _logger.LogInformation(
+                "Road node {RoadNodeId} lies outside the transaction zone and no road segment of the upload runs to it: it is left for the neighbouring municipality to collect",
+                roadNode.RoadNodeId.ToInt32());
         }
 
         return changes;
