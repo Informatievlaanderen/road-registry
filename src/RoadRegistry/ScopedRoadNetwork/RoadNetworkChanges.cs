@@ -19,12 +19,16 @@ public class RoadNetworkChanges : IReadOnlyCollection<IRoadNetworkChange>
         _roadNodeIds.AsReadOnly(),
         _roadSegmentIds.AsReadOnly(),
         _gradeSeparatedJunctionIds.AsReadOnly(),
-        []);
+        [])
+    {
+        RemovedRoadSegmentIds = _removedRoadSegmentIds.AsReadOnly()
+    };
 
     private readonly List<Geometry> _geometries = [];
     private readonly List<IRoadNetworkChange> _changes = [];
     private readonly List<RoadNodeId> _roadNodeIds = [];
     private readonly List<RoadSegmentId> _roadSegmentIds = [];
+    private readonly List<RoadSegmentId> _removedRoadSegmentIds = [];
     private readonly List<RoadSegmentId> _temporaryRoadSegmentIds = [];
     private readonly List<GradeSeparatedJunctionId> _gradeSeparatedJunctionIds = [];
 
@@ -132,6 +136,7 @@ public class RoadNetworkChanges : IReadOnlyCollection<IRoadNetworkChange>
     public RoadNetworkChanges Add(RemoveRoadSegmentChange change)
     {
         _roadSegmentIds.Add(change.RoadSegmentId);
+        _removedRoadSegmentIds.Add(change.RoadSegmentId);
         return AddChange(change);
     }
 

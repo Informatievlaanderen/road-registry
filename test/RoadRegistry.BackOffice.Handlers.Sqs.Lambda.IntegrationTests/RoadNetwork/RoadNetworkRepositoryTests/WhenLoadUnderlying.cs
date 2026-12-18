@@ -729,6 +729,124 @@ public class WhenLoadUnderlying : RoadNetworkIntegrationTest
         ids.Should().BeEquivalentTo(expectedIds);
     }
 
+    // An inwinning that removes a road crossing its border leaves the road node across the border out of the upload,
+    // so nothing names that road node. What becomes of it depends on the roads of the neighbouring municipality that
+    // still run to it, and those are nowhere near anything else the upload brings.
+    [Fact]
+    public async Task WithRemovedRoadSegmentIds_ThenTheRoadSegmentsAtItsRoadNodesComeAlong()
+    {
+        // Arrange
+        var sp = await BuildServiceProvider();
+
+        var store = sp.GetRequiredService<IDocumentStore>();
+
+        await using (var session = store.LightweightSession())
+        {
+            var removed = TestData.Fixture.Create<RoadRegistry.RoadSegment.Events.V2.RoadSegmentWasAdded>() with
+            {
+                RoadSegmentId = new RoadSegmentId(1),
+                Geometry = BuildRoadSegmentGeometry(0, 0, 10, 0),
+                StartNodeId = new RoadNodeId(1),
+                EndNodeId = new RoadNodeId(2)
+            };
+            var startingAtItsEndNode = TestData.Fixture.Create<RoadRegistry.RoadSegment.Events.V2.RoadSegmentWasAdded>() with
+            {
+                RoadSegmentId = new RoadSegmentId(2),
+                Geometry = BuildRoadSegmentGeometry(10, 0, 20, 0),
+                StartNodeId = new RoadNodeId(2),
+                EndNodeId = new RoadNodeId(3)
+            };
+            var endingAtItsEndNode = TestData.Fixture.Create<RoadRegistry.RoadSegment.Events.V2.RoadSegmentWasAdded>() with
+            {
+                RoadSegmentId = new RoadSegmentId(3),
+                Geometry = BuildRoadSegmentGeometry(10, 10, 10, 0),
+                StartNodeId = new RoadNodeId(4),
+                EndNodeId = new RoadNodeId(2)
+            };
+            var endingAtItsStartNode = TestData.Fixture.Create<RoadRegistry.RoadSegment.Events.V2.RoadSegmentWasAdded>() with
+            {
+                RoadSegmentId = new RoadSegmentId(4),
+                Geometry = BuildRoadSegmentGeometry(-10, 0, 0, 0),
+                StartNodeId = new RoadNodeId(5),
+                EndNodeId = new RoadNodeId(1)
+            };
+            // One road further: it meets a road that comes along, not the road that is removed.
+            var notMeetingTheRemovedRoad = TestData.Fixture.Create<RoadRegistry.RoadSegment.Events.V2.RoadSegmentWasAdded>() with
+            {
+                RoadSegmentId = new RoadSegmentId(5),
+                Geometry = BuildRoadSegmentGeometry(20, 0, 30, 0),
+                StartNodeId = new RoadNodeId(3),
+                EndNodeId = new RoadNodeId(6)
+            };
+
+            foreach (var roadSegment in new[] { removed, startingAtItsEndNode, endingAtItsEndNode, endingAtItsStartNode, notMeetingTheRemovedRoad })
+            {
+                session.Events.AppendOrStartStream(StreamKeyFactory.Create(typeof(RoadSegment), roadSegment.RoadSegmentId), roadSegment);
+            }
+
+            AppendRoadNodes(session, 1, 2, 3, 4, 5, 6);
+
+            await session.SaveChangesAsync();
+        }
+
+        var requestIds = new RoadNetworkIds([], [new(1)], [], [])
+        {
+            RemovedRoadSegmentIds = [new(1)]
+        };
+
+        // Act
+        var ids = await LoadUnderlyingIds(sp, ids: requestIds);
+
+        // Assert
+        ids.RoadSegmentIds.Should().BeEquivalentTo([new RoadSegmentId(1), new RoadSegmentId(2), new RoadSegmentId(3), new RoadSegmentId(4)]);
+        ids.RoadNodeIds.Should().BeEquivalentTo([new RoadNodeId(1), new RoadNodeId(2), new RoadNodeId(3), new RoadNodeId(4), new RoadNodeId(5)]);
+    }
+
+    // A road segment that is only named, not named in order to be removed, brings nothing but itself: the road
+    // segments it meets are not loaded for it.
+    [Fact]
+    public async Task WithRoadSegmentIdsThatAreNotRemoved_ThenTheRoadSegmentsAtItsRoadNodesDoNotComeAlong()
+    {
+        // Arrange
+        var sp = await BuildServiceProvider();
+
+        var store = sp.GetRequiredService<IDocumentStore>();
+
+        await using (var session = store.LightweightSession())
+        {
+            var named = TestData.Fixture.Create<RoadRegistry.RoadSegment.Events.V2.RoadSegmentWasAdded>() with
+            {
+                RoadSegmentId = new RoadSegmentId(1),
+                Geometry = BuildRoadSegmentGeometry(0, 0, 10, 0),
+                StartNodeId = new RoadNodeId(1),
+                EndNodeId = new RoadNodeId(2)
+            };
+            var meetingIt = TestData.Fixture.Create<RoadRegistry.RoadSegment.Events.V2.RoadSegmentWasAdded>() with
+            {
+                RoadSegmentId = new RoadSegmentId(2),
+                Geometry = BuildRoadSegmentGeometry(10, 0, 20, 0),
+                StartNodeId = new RoadNodeId(2),
+                EndNodeId = new RoadNodeId(3)
+            };
+
+            session.Events.AppendOrStartStream(StreamKeyFactory.Create(typeof(RoadSegment), named.RoadSegmentId), named);
+            session.Events.AppendOrStartStream(StreamKeyFactory.Create(typeof(RoadSegment), meetingIt.RoadSegmentId), meetingIt);
+
+            AppendRoadNodes(session, 1, 2, 3);
+
+            await session.SaveChangesAsync();
+        }
+
+        var requestIds = new RoadNetworkIds([], [new(1)], [], []);
+
+        // Act
+        var ids = await LoadUnderlyingIds(sp, ids: requestIds);
+
+        // Assert
+        ids.RoadSegmentIds.Should().BeEquivalentTo([new RoadSegmentId(1)]);
+        ids.RoadNodeIds.Should().BeEquivalentTo([new RoadNodeId(1), new RoadNodeId(2)]);
+    }
+
     // What the load takes, by id.
     private async Task<RoadNetworkIds> LoadUnderlyingIds(IServiceProvider sp, Geometry? geometry = null, RoadNetworkIds? ids = null)
     {

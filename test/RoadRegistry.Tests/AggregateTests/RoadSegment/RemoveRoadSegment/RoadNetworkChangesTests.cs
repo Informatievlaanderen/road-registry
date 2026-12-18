@@ -29,4 +29,24 @@ public class RoadNetworkChangesTests
         var scope = changes.BuildScopeGeometry();
         ((IComparable<Geometry>)scope).Should().BeNull();
     }
+
+    // Named a second time as removed, so the road segments that still run to its road nodes are loaded with it.
+    [Fact]
+    public void ThenRoadSegmentIdIsRegisteredAsRemoved()
+    {
+        var change = _fixture.Create<RemoveRoadSegmentChange>();
+        var changes = RoadNetworkChanges.Start()
+            .Add(change);
+
+        changes.Ids.RemovedRoadSegmentIds.Should().BeEquivalentTo([change.RoadSegmentId]);
+    }
+
+    [Fact]
+    public void ThenAModifiedRoadSegmentIdIsNotRegisteredAsRemoved()
+    {
+        var changes = RoadNetworkChanges.Start()
+            .Add(_fixture.Create<ModifyRoadSegmentChange>());
+
+        changes.Ids.RemovedRoadSegmentIds.Should().BeEmpty();
+    }
 }
