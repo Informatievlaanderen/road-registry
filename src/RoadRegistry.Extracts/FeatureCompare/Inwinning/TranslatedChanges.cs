@@ -161,6 +161,22 @@ public sealed class TranslatedChanges : IReadOnlyCollection<IRoadNetworkChange>,
         return change is not null;
     }
 
+    public bool TryRemoveModifyRoadNodeChange(RoadNodeId id)
+    {
+        if (!_modifyRoadNodeChanges.TryGetValue(id, out var change))
+        {
+            return false;
+        }
+
+        // _changes.IndexOf + RemoveAt is O(N), but this is called only for the few road nodes across the border of
+        // the transaction zone that no road of the upload runs to any more, so it stays out of the hot path.
+        var removedIndex = _changes.IndexOf(change);
+        _changes.RemoveAt(removedIndex);
+        _modifyRoadNodeChanges.Remove(id);
+        ShiftAddRoadSegmentIndexesAfter(removedIndex);
+        return true;
+    }
+
     public bool TryRemoveAddRoadNodeChange(RoadNodeId id)
     {
         if (!_addRoadNodeChanges.TryGetValue(id, out var change))
