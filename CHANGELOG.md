@@ -1,3 +1,10 @@
+## [5.44.1](https://github.com/informatievlaanderen/road-registry/compare/v5.44.0...v5.44.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **inwinning:** leave a road node across the border to the neighbouring municipality ([343d572](https://github.com/informatievlaanderen/road-registry/commit/343d572c334e8c73610d784eb2aea3eb103acabf))
+
 # [5.44.0](https://github.com/informatievlaanderen/road-registry/compare/v5.43.4...v5.44.0) (2026-12-15)
 
 
