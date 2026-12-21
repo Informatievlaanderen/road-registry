@@ -65,6 +65,7 @@ public class RoadNetworkRepository : IRoadNetworkRepository
     // - the road segments intersecting the geometry
     // - the road segments named
     // - the road segments starting or ending at a road node named
+    // - the road segments starting or ending at a road node of a road segment named in order to be removed
     // - the road segments a grade separated junction named lies on (upper and lower)
     // - the road segments a grade junction named lies on
     // Only the parts that were asked for are written out, so no parameter is ever NULL.
@@ -92,6 +93,26 @@ public class RoadNetworkRepository : IRoadNetworkRepository
             seeds.Add($"SELECT s.road_segment_id FROM {RoadNetworkTopologyTables.RoadSegments} s WHERE s.start_node_id = ANY(?) OR s.end_node_id = ANY(?)");
             parameters.Add(roadNodeIds);
             parameters.Add(roadNodeIds);
+        }
+
+        if (ids?.RemovedRoadSegmentIds.Count > 0)
+        {
+            // One seed per way two road segments can meet at a road node, rather than one seed with the four of them
+            // OR-ed together: each of these is answered from the index on the road node column it joins on, and the
+            // OR would have Postgres read every road segment there is. A road node without a value is no road node to
+            // meet at - NULL is equal to nothing in SQL - so an ingeschetst road segment brings nothing along here.
+            var removedRoadSegmentIds = ids.RemovedRoadSegmentIds.Select(x => x.ToInt32()).ToArray();
+            foreach (var (removed, other) in new[]
+                     {
+                         ("start_node_id", "start_node_id"),
+                         ("start_node_id", "end_node_id"),
+                         ("end_node_id", "start_node_id"),
+                         ("end_node_id", "end_node_id")
+                     })
+            {
+                seeds.Add($"SELECT s.road_segment_id FROM {RoadNetworkTopologyTables.RoadSegments} removed JOIN {RoadNetworkTopologyTables.RoadSegments} s ON s.{other} = removed.{removed} WHERE removed.road_segment_id = ANY(?)");
+                parameters.Add(removedRoadSegmentIds);
+            }
         }
 
         if (ids?.GradeSeparatedJunctionIds.Count > 0)

@@ -38,6 +38,11 @@ public partial class ScopedRoadNetwork
 
         if (!problems.HasError())
         {
+            problems += VerifyRemovedRoadNodesAreNotInUseAfterMigration(context);
+        }
+
+        if (!problems.HasError())
+        {
             foreach (var gradeSeparatedJunction in _gradeSeparatedJunctions.Values.Where(x => x.HasChanges()))
             {
                 gradeSeparatedJunction.EnsureGeometryFollowsMigration(context.Provenance);
@@ -57,6 +62,50 @@ public partial class ScopedRoadNetwork
         }
 
         return new RoadNetworkChangeResult(WithOriginalRoadNodeIds(Problems.None.AddRange(problems.Distinct()), context), context.Summary);
+    }
+
+    // A road segment the upload changed is told by its own verification when it is left without a start or an end
+    // road node. A road segment the upload did not bring is not verified at all - and that is the one that matters
+    // here: the roads of the neighbouring municipality that meet at a road node across the border. They are only in
+    // the uploader's zip as integration data, so removing that road node looks harmless from where the uploader
+    // stands, and it used to go through and leave those roads pointing at a road node that is gone. Nothing put it
+    // back either once the neighbour had already been collected.
+    //
+    // So the road segments the upload left alone are asked the same question for the road nodes it removed, and
+    // answered with the same problems.
+    private Problems VerifyRemovedRoadNodesAreNotInUseAfterMigration(ScopedRoadNetworkChangeContext context)
+    {
+        using var _ = context.Logger.TimeAction();
+
+        var removedRoadNodeIds = _roadNodes.Values
+            .Where(x => x.IsRemoved && x.HasChanges())
+            .Select(x => x.RoadNodeId)
+            .ToHashSet();
+        if (removedRoadNodeIds.Count == 0)
+        {
+            return Problems.None;
+        }
+
+        var problems = Problems.None;
+
+        foreach (var roadSegment in GetNonRemovedRoadSegments().Where(x => !x.HasChanges()).OrderBy(x => x.RoadSegmentId))
+        {
+            var roadSegmentProblems = Problems.WithContext(context.IdTranslator.TranslateToTemporaryId(roadSegment.RoadSegmentId));
+
+            if (roadSegment.StartNodeId is not null && removedRoadNodeIds.Contains(roadSegment.StartNodeId.Value))
+            {
+                roadSegmentProblems += new RoadSegmentStartNodeMissing();
+            }
+
+            if (roadSegment.EndNodeId is not null && removedRoadNodeIds.Contains(roadSegment.EndNodeId.Value))
+            {
+                roadSegmentProblems += new RoadSegmentEndNodeMissing();
+            }
+
+            problems += roadSegmentProblems;
+        }
+
+        return problems;
     }
 
     private Problems ApplyMigrateChanges(RoadNetworkChanges changes, IRoadNetworkIdGenerator idGenerator, ScopedRoadNetworkChangeContext context)
