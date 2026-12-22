@@ -1033,6 +1033,10 @@ public class DefaultProblemTranslator : ProblemTranslatorBase
                     $"Volgende wegsegmenten van de inwinningszone zijn niet in deze upload verwerkt: {problem.GetParameterValue(InwinningRoadSegmentsMissingFromUpload.ParameterName.RoadSegmentIds)}. Er werden geen wijzigingen doorgevoerd. De fout werd gemeld aan de beheerders van het Wegenregister; u kan de upload opnieuw uitvoeren.")
             },
             {
+                ProblemCode.Upload.InwinningSchijnknopenNotProcessed, problem => new(problem.Severity, "InwinningSchijnknopenNietVerwerkt",
+                    $"Volgende schijnknopen uit het extract werden bij het verwerken van deze upload niet herkend als verwijderd of gewijzigd: {problem.GetParameterValue("RoadNodeIds")}. Er werden geen wijzigingen doorgevoerd. De fout werd gemeld aan de beheerders van het Wegenregister; u kan de upload opnieuw uitvoeren.")
+            },
+            {
                 ProblemCode.Width.IsRequired, problem => new(problem.Severity, "BreedteVerplicht",
                     "Breedte is verplicht.")
             },
