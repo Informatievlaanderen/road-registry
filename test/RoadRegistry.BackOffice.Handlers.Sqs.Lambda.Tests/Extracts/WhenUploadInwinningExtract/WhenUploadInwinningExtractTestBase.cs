@@ -8,6 +8,7 @@ using Be.Vlaanderen.Basisregisters.CommandHandling.Idempotency;
 using Be.Vlaanderen.Basisregisters.GrAr.Provenance;
 using Framework;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using RoadRegistry.Extracts.FeatureCompare.Inwinning.RoadNode;
@@ -37,7 +38,8 @@ public abstract class WhenUploadInwinningExtractTestBase : BackOfficeLambdaTest
 
     protected async Task<UploadInwinningExtractSqsRequest> HandleRequest(
         UploadInwinningExtractSqsRequest sqsRequest,
-        IInwinningExtractUploader? extractUploader = null)
+        IInwinningExtractUploader? extractUploader = null,
+        ILoggerFactory? loggerFactory = null)
     {
         sqsRequest.TicketId = Guid.NewGuid();
         sqsRequest.Metadata = new Dictionary<string, object?>();
@@ -56,7 +58,7 @@ public abstract class WhenUploadInwinningExtractTestBase : BackOfficeLambdaTest
             new TransactionZoneFeatureCompareFeatureReader(FileEncoding),
             new RoadNodeFeatureCompareFeatureReader(FileEncoding),
             MediatorMock.Object,
-            new NullLoggerFactory()
+            loggerFactory ?? new NullLoggerFactory()
         );
 
         await sqsLambdaRequestHandler.Handle(sqsLambdaRequest, CancellationToken.None);

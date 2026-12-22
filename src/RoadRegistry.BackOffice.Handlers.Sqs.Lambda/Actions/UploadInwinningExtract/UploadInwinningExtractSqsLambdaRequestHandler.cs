@@ -136,7 +136,18 @@ public sealed class UploadInwinningExtractSqsLambdaRequestHandler : SqsLambdaHan
 
                     if (unrecognizedActualSchijnknoopIds.Any())
                     {
-                        throw new InvalidOperationException($"BUG: upload inwinning extract (niscode {inwinningszone.NisCode}) schijnknopen {string.Join(",", unrecognizedActualSchijnknoopIds)} are not removed/modified from the extract");
+                        // The caller did nothing wrong - this points at FeatureCompare losing a schijnknoop - so it is
+                        // logged as an error for us to act on, with the full list. The upload itself is refused as a
+                        // validation failure rather than an exception: that ends the ticket and frees the extract for a
+                        // next upload, where an exception leaves the ticket pending and the message to be retried.
+                        Logger.LogError("BUG: upload inwinning extract (niscode {NisCode}, DownloadId {DownloadId}, UploadId {UploadId}) schijnknopen {RoadNodeIds} are not removed/modified from the extract",
+                            inwinningszone.NisCode, request.Request.DownloadId, request.Request.UploadId, string.Join(",", unrecognizedActualSchijnknoopIds));
+
+                        var error = ExtractFileName.Wegknoop.AtDbaseRecord(FeatureType.Extract)
+                            .Error(ProblemCode.Upload.InwinningSchijnknopenNotProcessed)
+                            .WithParameter(new ProblemParameter("RoadNodeIds", DescribeRoadNodeIds(unrecognizedActualSchijnknoopIds)))
+                            .Build();
+                        throw new ZipArchiveValidationException(ZipArchiveProblems.Single(error));
                     }
 
                     return Task.CompletedTask;
@@ -177,6 +188,19 @@ public sealed class UploadInwinningExtractSqsLambdaRequestHandler : SqsLambdaHan
         {
             await _extractsDbContext.AutomaticValidationFailedAsync(uploadId, cancellationToken);
         }
+    }
+
+    // The identifiers are named to the caller, so the list is capped to keep the message readable. The full list
+    // goes to the log.
+    private const int MaximumReportedRoadNodeIds = 20;
+
+    private static string DescribeRoadNodeIds(IReadOnlyCollection<RoadNodeId> roadNodeIds)
+    {
+        var reported = string.Join(", ", roadNodeIds.Take(MaximumReportedRoadNodeIds));
+
+        return roadNodeIds.Count > MaximumReportedRoadNodeIds
+            ? $"{reported} en {roadNodeIds.Count - MaximumReportedRoadNodeIds} andere"
+            : reported;
     }
 
     protected override Task ValidateIfMatchHeaderValue(UploadInwinningExtractSqsLambdaRequest request, CancellationToken cancellationToken)
