@@ -1,3 +1,10 @@
+## [5.39.13](https://github.com/informatievlaanderen/road-registry/compare/v5.39.12...v5.39.13) (2026-12-22)
+
+
+### Bug Fixes
+
+* **inwinning:** refuse an upload with unprocessed schijnknopen as a validation failure ([973f5fe](https://github.com/informatievlaanderen/road-registry/commit/973f5febf05eacc8c10019b0fecee35c1e214d78))
+
 ## [5.39.12](https://github.com/informatievlaanderen/road-registry/compare/v5.39.11...v5.39.12) (2026-12-22)
 
 
