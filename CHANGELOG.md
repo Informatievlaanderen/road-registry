@@ -1,3 +1,10 @@
+## [5.39.12](https://github.com/informatievlaanderen/road-registry/compare/v5.39.11...v5.39.12) (2026-12-22)
+
+
+### Bug Fixes
+
+* **inwinning:** leave a road node across the border to the neighbouring municipality GAWR-7939 ([8ae4313](https://github.com/informatievlaanderen/road-registry/commit/8ae4313c7654da83d2b98a61d9f40e4f7bef7a9c))
+
 ## [5.39.11](https://github.com/informatievlaanderen/road-registry/compare/v5.39.10...v5.39.11) (2026-12-11)
 
 
