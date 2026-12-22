@@ -125,6 +125,26 @@ public class ApiModule : Module
                 RegisterWmsWfsV2ShadowMartenProjection();
             }
         }
+
+        if (projectionOptions.IntegrationV1.Enabled)
+        {
+            RegisterIntegrationV1MartenProjection();
+
+            if (projectionOptions.IntegrationV1.Shadow.Enabled)
+            {
+                RegisterIntegrationV1ShadowMartenProjection();
+            }
+        }
+
+        if (projectionOptions.IntegrationV2.Enabled)
+        {
+            RegisterIntegrationV2MartenProjection();
+
+            if (projectionOptions.IntegrationV2.Shadow.Enabled)
+            {
+                RegisterIntegrationV2ShadowMartenProjection();
+            }
+        }
     }
 
     private void RegisterProducerSnapshotProjection()
@@ -449,6 +469,50 @@ public class ApiModule : Module
             Id = WellKnownProjectionStateNames.RoadNetworkChangesWmsWfsV1InwinningProjection,
             Name = "V1 - WMS/WFS ingewonnen",
             Description = "Markeert de ingewonnen wegsegmenten en wegknopen in de V1 WMS/WFS als IsV2; wordt verwijderd als er geen V1-data meer is.",
+            FallbackDesiredState = "subscribed"
+        });
+    }
+
+    private void RegisterIntegrationV1MartenProjection()
+    {
+        _martenProjections.Add(new ProjectionDetail
+        {
+            Id = WellKnownProjectionStateNames.RoadNetworkChangesIntegrationV1Projection,
+            Name = "V1 - Integratie",
+            Description = string.Empty,
+            FallbackDesiredState = "subscribed"
+        });
+    }
+
+    private void RegisterIntegrationV1ShadowMartenProjection()
+    {
+        _martenProjections.Add(new ProjectionDetail
+        {
+            Id = WellKnownProjectionStateNames.RoadNetworkChangesIntegrationV1TempProjection,
+            Name = "V1 - Integratie (shadow rebuild)",
+            Description = "Vult het schaduwschema integration_road_v1_temp; zet Projections:IntegrationV1:Shadow:Enabled uit en promoveer via POST projections/RoadNetworkChangesIntegrationV1Projection/promote.",
+            FallbackDesiredState = "subscribed"
+        });
+    }
+
+    private void RegisterIntegrationV2ShadowMartenProjection()
+    {
+        _martenProjections.Add(new ProjectionDetail
+        {
+            Id = WellKnownProjectionStateNames.RoadNetworkChangesIntegrationV2TempProjection,
+            Name = "V2 - Integratie (shadow rebuild)",
+            Description = "Vult het schaduwschema integration_road_v2_temp; zet Projections:IntegrationV2:Shadow:Enabled uit en promoveer via POST projections/RoadNetworkChangesIntegrationV2Projection/promote.",
+            FallbackDesiredState = "subscribed"
+        });
+    }
+
+    private void RegisterIntegrationV2MartenProjection()
+    {
+        _martenProjections.Add(new ProjectionDetail
+        {
+            Id = WellKnownProjectionStateNames.RoadNetworkChangesIntegrationV2Projection,
+            Name = "V2 - Integratie",
+            Description = string.Empty,
             FallbackDesiredState = "subscribed"
         });
     }
