@@ -1,3 +1,10 @@
+# [5.45.0](https://github.com/informatievlaanderen/road-registry/compare/v5.44.1...v5.45.0) (2026-12-22)
+
+
+### Features
+
+* **integration:** project the current state into the integration database from Marten GAWR-7915 ([d8a092e](https://github.com/informatievlaanderen/road-registry/commit/d8a092e105ec68365517d09e2da67000324899b4))
+
 ## [5.44.1](https://github.com/informatievlaanderen/road-registry/compare/v5.44.0...v5.44.1) (2026-12-21)
 
 
