@@ -487,6 +487,11 @@ public class ProblemTranslatorTests
                     new ProblemParameter(InwinningRoadSegmentsMissingFromUpload.ParameterName.RoadSegmentIds, "1, 2")
                 ]
             },
+            {
+                ProblemCode.Upload.InwinningSchijnknopenNotProcessed, [
+                    new ProblemParameter("RoadNodeIds", "1, 2")
+                ]
+            },
         };
 
         var allValues = ProblemCode.GetValues();
