@@ -129,11 +129,21 @@ public class ApiModule : Module
         if (projectionOptions.IntegrationV1.Enabled)
         {
             RegisterIntegrationV1MartenProjection();
+
+            if (projectionOptions.IntegrationV1.Shadow.Enabled)
+            {
+                RegisterIntegrationV1ShadowMartenProjection();
+            }
         }
 
         if (projectionOptions.IntegrationV2.Enabled)
         {
             RegisterIntegrationV2MartenProjection();
+
+            if (projectionOptions.IntegrationV2.Shadow.Enabled)
+            {
+                RegisterIntegrationV2ShadowMartenProjection();
+            }
         }
     }
 
@@ -470,6 +480,28 @@ public class ApiModule : Module
             Id = WellKnownProjectionStateNames.RoadNetworkChangesIntegrationV1Projection,
             Name = "V1 - Integratie",
             Description = string.Empty,
+            FallbackDesiredState = "subscribed"
+        });
+    }
+
+    private void RegisterIntegrationV1ShadowMartenProjection()
+    {
+        _martenProjections.Add(new ProjectionDetail
+        {
+            Id = WellKnownProjectionStateNames.RoadNetworkChangesIntegrationV1TempProjection,
+            Name = "V1 - Integratie (shadow rebuild)",
+            Description = "Vult het schaduwschema integration_road_v1_temp; zet Projections:IntegrationV1:Shadow:Enabled uit en promoveer via POST projections/RoadNetworkChangesIntegrationV1Projection/promote.",
+            FallbackDesiredState = "subscribed"
+        });
+    }
+
+    private void RegisterIntegrationV2ShadowMartenProjection()
+    {
+        _martenProjections.Add(new ProjectionDetail
+        {
+            Id = WellKnownProjectionStateNames.RoadNetworkChangesIntegrationV2TempProjection,
+            Name = "V2 - Integratie (shadow rebuild)",
+            Description = "Vult het schaduwschema integration_road_v2_temp; zet Projections:IntegrationV2:Shadow:Enabled uit en promoveer via POST projections/RoadNetworkChangesIntegrationV2Projection/promote.",
             FallbackDesiredState = "subscribed"
         });
     }

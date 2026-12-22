@@ -16,7 +16,7 @@ using RoadRegistry.BackOffice;
 using RoadRegistry.Infrastructure.MartenDb.Projections;
 using RoadRegistry.Projector.Projections;
 
-// A SQL Server read model that can be rebuilt beside itself: the live schema and projection, and the shadow ones that
+// A read model that can be rebuilt beside itself: the live schema and projection, and the shadow ones that
 // a second copy of the same projection fills from the start of the event stream (see the *TempProjection classes).
 public sealed record ShadowReadModel(
     string Name,
@@ -31,14 +31,32 @@ public sealed record ShadowReadModel(
     public string ShadowShardName => $"{ShadowProjectionName}:All";
 }
 
+// What the projections controller and the start of the host ask of a shadow read model, whichever database it is in:
+// ShadowReadModelPromoter for SQL Server, PostgreSqlShadowReadModelPromoter for PostgreSQL.
+public interface IShadowReadModelPromoter
+{
+    ShadowReadModel ReadModel { get; }
+
+    // A promotion whose read model half was committed and whose Marten half was not.
+    Task<bool> IsPromotionPendingAsync(CancellationToken cancellationToken);
+
+    Task<bool> FinishPendingPromotionAsync(CancellationToken cancellationToken);
+
+    Task<ShadowReadModelPromoter.PromotionDecision> DecideAsync(CancellationToken cancellationToken);
+
+    // The promotion itself; answers with what was done. The caller decided first (DecideAsync) and keeps the live
+    // projection stopped throughout.
+    Task<string> PromoteAndDescribeAsync(CancellationToken cancellationToken);
+}
+
 // Runs on every start of the projector, after the EF and Marten migrations and before the daemon, under the projector's
 // distributed lock. It never promotes anything: it only finishes a promotion whose SQL Server half was committed but
 // whose Marten half was not, so the daemon never starts the live projection on half a swap.
 public sealed class ShadowReadModelPromotionRecoveryFactory : IDbMigratorFactory
 {
-    private readonly ShadowReadModelPromoter _promoter;
+    private readonly IShadowReadModelPromoter _promoter;
 
-    public ShadowReadModelPromotionRecoveryFactory(ShadowReadModelPromoter promoter)
+    public ShadowReadModelPromotionRecoveryFactory(IShadowReadModelPromoter promoter)
     {
         _promoter = promoter;
     }
@@ -50,9 +68,9 @@ public sealed class ShadowReadModelPromotionRecoveryFactory : IDbMigratorFactory
 
     private sealed class ShadowReadModelPromotionRecovery : IDbMigrator
     {
-        private readonly ShadowReadModelPromoter _promoter;
+        private readonly IShadowReadModelPromoter _promoter;
 
-        public ShadowReadModelPromotionRecovery(ShadowReadModelPromoter promoter)
+        public ShadowReadModelPromotionRecovery(IShadowReadModelPromoter promoter)
         {
             _promoter = promoter;
         }
@@ -95,7 +113,7 @@ public sealed class ShadowReadModelPromotionRecoveryFactory : IDbMigratorFactory
 // are replaced by the shadow's afterwards. The shadow's row is left in the live ProjectionStates until that is done,
 // as the marker that it still has to be: a promotion that fails or a host that stops in between finishes the Marten
 // half on the next call or on the next start (ShadowReadModelPromotionRecoveryFactory).
-public sealed class ShadowReadModelPromoter
+public sealed class ShadowReadModelPromoter : IShadowReadModelPromoter
 {
     private const int SwapCommandTimeoutInSeconds = 600;
 
@@ -164,7 +182,7 @@ public sealed class ShadowReadModelPromoter
         var shadowPosition = shadowTables.Count > 0
             ? await ReadPositionAsync(sql, _readModel.ShadowSchema, _readModel.ShadowProjectionName, cancellationToken)
             : null;
-        var shadowSequence = await ReadShardProgressionAsync(_readModel.ShadowShardName, cancellationToken);
+        var shadowSequence = await ReadShardProgressionAsync(_martenConnectionString, _readModel.ShadowShardName, cancellationToken);
 
         return Decide(_shadowEnabled, shadowTables.Count, shadowPosition, shadowSequence);
     }
@@ -215,6 +233,13 @@ public sealed class ShadowReadModelPromoter
 
         _logger.LogWarning("The {ReadModel} shadow read model is now the live one.", _readModel.Name);
         return result;
+    }
+
+    public async Task<string> PromoteAndDescribeAsync(CancellationToken cancellationToken)
+    {
+        var readModel = _readModel;
+        var result = await PromoteAsync(cancellationToken);
+        return $"The {readModel.Name} shadow read model is now the live one: {result.Tables} table(s) moved from [{readModel.ShadowSchema}] to [{readModel.LiveSchema}], replacing {result.ReplacedTables}; put back {result.Views} view(s), {result.ViewIndexes} view index(es) and {result.Permissions} permission(s).";
     }
 
     private async Task<SqlConnection> OpenSqlAsync(CancellationToken cancellationToken)
@@ -350,9 +375,15 @@ DROP TABLE #promoted;", SwapCommandTimeoutInSeconds, token,
     // goes, including the desired state the projections page kept for it.
     //
     // Idempotent: run a second time, there is no shadow row left to copy from, and nothing to delete.
-    private async Task PromoteMartenProgressionsAsync(CancellationToken cancellationToken)
+    private Task PromoteMartenProgressionsAsync(CancellationToken cancellationToken)
     {
-        await using var marten = new NpgsqlConnection(_martenConnectionString);
+        return PromoteMartenProgressionsAsync(_martenConnectionString, _readModel, cancellationToken);
+    }
+
+    // Does not depend on where the read model is: PostgreSqlShadowReadModelPromoter uses it as well.
+    internal static async Task PromoteMartenProgressionsAsync(string martenConnectionString, ShadowReadModel readModel, CancellationToken cancellationToken)
+    {
+        await using var marten = new NpgsqlConnection(martenConnectionString);
         await marten.OpenAsync(cancellationToken);
         await using var transaction = await marten.BeginTransactionAsync(cancellationToken);
 
@@ -376,10 +407,10 @@ SET id = @live || substr(id, length(@shadow) + 1),
     mt_last_modified = transaction_timestamp()
 WHERE projection_name = @shadow;", marten, transaction);
         command.CommandTimeout = SwapCommandTimeoutInSeconds;
-        command.Parameters.AddWithValue("liveShard", _readModel.LiveShardName);
-        command.Parameters.AddWithValue("shadowShard", _readModel.ShadowShardName);
-        command.Parameters.AddWithValue("live", _readModel.LiveProjectionName);
-        command.Parameters.AddWithValue("shadow", _readModel.ShadowProjectionName);
+        command.Parameters.AddWithValue("liveShard", readModel.LiveShardName);
+        command.Parameters.AddWithValue("shadowShard", readModel.ShadowShardName);
+        command.Parameters.AddWithValue("live", readModel.LiveProjectionName);
+        command.Parameters.AddWithValue("shadow", readModel.ShadowProjectionName);
         await command.ExecuteNonQueryAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
@@ -391,9 +422,9 @@ WHERE projection_name = @shadow;", marten, transaction);
             SwapCommandTimeoutInSeconds, cancellationToken, ("@shadow", _readModel.ShadowProjectionName));
     }
 
-    private async Task<long?> ReadShardProgressionAsync(string shardName, CancellationToken cancellationToken)
+    internal static async Task<long?> ReadShardProgressionAsync(string martenConnectionString, string shardName, CancellationToken cancellationToken)
     {
-        await using var marten = new NpgsqlConnection(_martenConnectionString);
+        await using var marten = new NpgsqlConnection(martenConnectionString);
         await marten.OpenAsync(cancellationToken);
 
         await using var command = new NpgsqlCommand(

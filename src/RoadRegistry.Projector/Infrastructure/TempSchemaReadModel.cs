@@ -87,8 +87,10 @@ public sealed class TempSchemaBootstrapper : IDbMigrator
     {
         await using var context = createDbContext();
 
-        var tables = await context.Database
-            .SqlQuery<int>($"SELECT COUNT(*) AS Value FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = {schema}")
+        // PostgreSQL counts in bigint and folds a name that is not quoted to lower case.
+        var tables = await (context.Database.IsNpgsql()
+                ? context.Database.SqlQuery<int>($"SELECT COUNT(*)::int AS \"Value\" FROM information_schema.tables WHERE table_schema = {schema}")
+                : context.Database.SqlQuery<int>($"SELECT COUNT(*) AS Value FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = {schema}"))
             .SingleAsync(cancellationToken);
         if (tables > 0)
         {

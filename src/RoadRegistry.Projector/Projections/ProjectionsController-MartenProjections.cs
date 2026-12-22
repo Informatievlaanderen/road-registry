@@ -270,6 +270,8 @@ public partial class ProjectionsController
             WellKnownProjectionStateNames.RoadNetworkChangesIntegrationV2Projection => TruncateIntegrationV2ReadModel,
             WellKnownProjectionStateNames.RoadNetworkChangesPbsTempProjection => TruncatePbsTempReadModel,
             WellKnownProjectionStateNames.RoadNetworkChangesWmsWfsV2TempProjection => TruncateWmsWfsV2TempReadModel,
+            WellKnownProjectionStateNames.RoadNetworkChangesIntegrationV1TempProjection => TruncateIntegrationV1TempReadModel,
+            WellKnownProjectionStateNames.RoadNetworkChangesIntegrationV2TempProjection => TruncateIntegrationV2TempReadModel,
             _ => null
         };
     }
@@ -346,6 +348,22 @@ public partial class ProjectionsController
         await using var context = await factory.CreateDbContextAsync(cancellationToken);
 
         await TruncatePostgreSqlProjectionTables(context, nameof(RoadNetworkChangesIntegrationV2Projection), _logger, cancellationToken);
+    }
+
+    private async Task TruncateIntegrationV1TempReadModel(CancellationToken cancellationToken)
+    {
+        var factory = HttpContext.RequestServices.GetRequiredService<TempSchemaDbContextFactory<IntegrationV1Context>>();
+        await using var context = factory.CreateDbContext();
+
+        await TruncatePostgreSqlProjectionTables(context, nameof(RoadNetworkChangesIntegrationV1TempProjection), _logger, cancellationToken);
+    }
+
+    private async Task TruncateIntegrationV2TempReadModel(CancellationToken cancellationToken)
+    {
+        var factory = HttpContext.RequestServices.GetRequiredService<TempSchemaDbContextFactory<IntegrationV2Context>>();
+        await using var context = factory.CreateDbContext();
+
+        await TruncatePostgreSqlProjectionTables(context, nameof(RoadNetworkChangesIntegrationV2TempProjection), _logger, cancellationToken);
     }
 
     // Every table in the model - so a newly added table is wiped automatically - except the projection-state row

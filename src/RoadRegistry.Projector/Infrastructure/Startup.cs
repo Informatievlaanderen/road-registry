@@ -199,12 +199,22 @@ public class Startup
                 {
                     var batchSize = _configuration.GetRequiredValue<int>($"{nameof(RoadNetworkChangesIntegrationV1Projection)}:BatchSize");
                     options.AddRoadNetworkChangesProjection(new RoadNetworkChangesIntegrationV1Projection(batchSize, sp.GetRequiredService<ILoggerFactory>(), sp.GetRequiredService<IDbContextFactory<IntegrationV1Context>>(), GetCatchUpOptions(nameof(RoadNetworkChangesIntegrationV1Projection))));
+
+                    if (projectionOptions.IntegrationV1.Shadow.Enabled)
+                    {
+                        options.AddRoadNetworkChangesProjection(new RoadNetworkChangesIntegrationV1TempProjection(batchSize, sp.GetRequiredService<ILoggerFactory>(), sp.GetRequiredService<TempSchemaDbContextFactory<IntegrationV1Context>>(), GetCatchUpOptions(nameof(RoadNetworkChangesIntegrationV1Projection))));
+                    }
                 }
 
                 if (projectionOptions.IntegrationV2.Enabled)
                 {
                     var batchSize = _configuration.GetRequiredValue<int>($"{nameof(RoadNetworkChangesIntegrationV2Projection)}:BatchSize");
                     options.AddRoadNetworkChangesProjection(new RoadNetworkChangesIntegrationV2Projection(batchSize, sp.GetRequiredService<ILoggerFactory>(), sp.GetRequiredService<IDbContextFactory<IntegrationV2Context>>(), GetCatchUpOptions(nameof(RoadNetworkChangesIntegrationV2Projection))));
+
+                    if (projectionOptions.IntegrationV2.Shadow.Enabled)
+                    {
+                        options.AddRoadNetworkChangesProjection(new RoadNetworkChangesIntegrationV2TempProjection(batchSize, sp.GetRequiredService<ILoggerFactory>(), sp.GetRequiredService<TempSchemaDbContextFactory<IntegrationV2Context>>(), GetCatchUpOptions(nameof(RoadNetworkChangesIntegrationV2Projection))));
+                    }
                 }
             }).Services
             .AddMartenDatabaseMigrator()
@@ -271,14 +281,18 @@ public class Startup
         {
             services
                 .AddDbContextFactory<IntegrationV1Context>(ConfigureIntegrationDatabase)
-                .AddSingleton<IDbMigratorFactory, IntegrationV1ContextMigratorFactory>();
+                .AddSingleton<IDbMigratorFactory, IntegrationV1ContextMigratorFactory>()
+                .AddSingleton(sp => new TempSchemaDbContextFactory<IntegrationV1Context>(
+                    () => new IntegrationV1Context(BuildIntegrationOptions<IntegrationV1Context>(sp, WellKnownSchemas.IntegrationV1TempSchema))));
         }
 
         if (projectionOptions.IntegrationV2.Enabled)
         {
             services
                 .AddDbContextFactory<IntegrationV2Context>(ConfigureIntegrationDatabase)
-                .AddSingleton<IDbMigratorFactory, IntegrationV2ContextMigratorFactory>();
+                .AddSingleton<IDbMigratorFactory, IntegrationV2ContextMigratorFactory>()
+                .AddSingleton(sp => new TempSchemaDbContextFactory<IntegrationV2Context>(
+                    () => new IntegrationV2Context(BuildIntegrationOptions<IntegrationV2Context>(sp, WellKnownSchemas.IntegrationV2TempSchema))));
         }
 
         // extracts projections until GRB has been migrated
@@ -310,6 +324,15 @@ public class Startup
         options.UseNpgsql(connectionString, o => o
             .EnableRetryOnFailure()
             .UseNetTopologySuite());
+    }
+
+    private static DbContextOptions<TContext> BuildIntegrationOptions<TContext>(IServiceProvider sp, string schema)
+        where TContext : DbContext
+    {
+        var options = new DbContextOptionsBuilder<TContext>();
+        ConfigureIntegrationDatabase(sp, options);
+
+        return options.UseSchema(schema).Options;
     }
 
     // The shadow read models: created before the daemon starts when their projection runs, and promoted through
@@ -361,6 +384,44 @@ public class Startup
                 createShadowContext);
         }
 
+        if (projectionOptions.IntegrationV1.Enabled)
+        {
+            if (projectionOptions.IntegrationV1.Shadow.Enabled)
+            {
+                bootstrapped.Add((WellKnownSchemas.IntegrationV1TempSchema, sp => sp.GetRequiredService<TempSchemaDbContextFactory<IntegrationV1Context>>().CreateDbContext()));
+            }
+
+            AddPostgreSqlShadowReadModelPromoter(services,
+                new ShadowReadModel(
+                    "IntegrationV1",
+                    WellKnownConnectionNames.IntegrationProjections,
+                    WellKnownSchemas.IntegrationV1Schema,
+                    WellKnownSchemas.IntegrationV1TempSchema,
+                    nameof(RoadNetworkChangesIntegrationV1Projection),
+                    nameof(RoadNetworkChangesIntegrationV1TempProjection),
+                    MigrationTables.Integration),
+                projectionOptions.IntegrationV1.Shadow.Enabled);
+        }
+
+        if (projectionOptions.IntegrationV2.Enabled)
+        {
+            if (projectionOptions.IntegrationV2.Shadow.Enabled)
+            {
+                bootstrapped.Add((WellKnownSchemas.IntegrationV2TempSchema, sp => sp.GetRequiredService<TempSchemaDbContextFactory<IntegrationV2Context>>().CreateDbContext()));
+            }
+
+            AddPostgreSqlShadowReadModelPromoter(services,
+                new ShadowReadModel(
+                    "IntegrationV2",
+                    WellKnownConnectionNames.IntegrationProjections,
+                    WellKnownSchemas.IntegrationV2Schema,
+                    WellKnownSchemas.IntegrationV2TempSchema,
+                    nameof(RoadNetworkChangesIntegrationV2Projection),
+                    nameof(RoadNetworkChangesIntegrationV2TempProjection),
+                    MigrationTables.Integration),
+                projectionOptions.IntegrationV2.Shadow.Enabled);
+        }
+
         // Before the daemon: the shadow projections write through a model whose tables the migrations do not create.
         if (bootstrapped.Count > 0)
         {
@@ -377,7 +438,7 @@ public class Startup
         bool shadowEnabled,
         Func<IServiceProvider, DbContext> createShadowContext)
     {
-        ShadowReadModelPromoter CreatePromoter(IServiceProvider sp)
+        IShadowReadModelPromoter CreatePromoter(IServiceProvider sp)
         {
             var configuration = sp.GetRequiredService<IConfiguration>();
             return new ShadowReadModelPromoter(
@@ -389,11 +450,30 @@ public class Startup
                 sp.GetRequiredService<ILogger<ShadowReadModelPromoter>>());
         }
 
+        AddShadowReadModelPromoter(services, readModel, CreatePromoter);
+    }
+
+    private static void AddPostgreSqlShadowReadModelPromoter(IServiceCollection services, ShadowReadModel readModel, bool shadowEnabled)
+    {
+        AddShadowReadModelPromoter(services, readModel, sp =>
+        {
+            var configuration = sp.GetRequiredService<IConfiguration>();
+            return new PostgreSqlShadowReadModelPromoter(
+                readModel,
+                shadowEnabled,
+                configuration.GetRequiredConnectionString(readModel.SqlConnectionName),
+                configuration.GetRequiredConnectionString(WellKnownConnectionNames.Marten),
+                sp.GetRequiredService<ILogger<PostgreSqlShadowReadModelPromoter>>());
+        });
+    }
+
+    private static void AddShadowReadModelPromoter(IServiceCollection services, ShadowReadModel readModel, Func<IServiceProvider, IShadowReadModelPromoter> createPromoter)
+    {
         // The recovery uses the very promoter the controller gets, not a second one built the same way.
         services
-            .AddSingleton(CreatePromoter)
+            .AddSingleton(createPromoter)
             .AddSingleton<IDbMigratorFactory>(sp => new ShadowReadModelPromotionRecoveryFactory(
-                sp.GetServices<ShadowReadModelPromoter>().Single(promoter => promoter.ReadModel == readModel)));
+                sp.GetServices<IShadowReadModelPromoter>().Single(promoter => promoter.ReadModel == readModel)));
     }
 
     public void Configure(

@@ -25,14 +25,14 @@ public partial class ProjectionsController
     /// Makes the shadow read model the live one.
     /// </summary>
     /// <remarks>
-    /// The shadow projection has to be switched off again first (Projections:{Pbs|WmsWfsV2}:Shadow:Enabled = false,
+    /// The shadow projection has to be switched off again first (Projections:{Pbs|WmsWfsV2|IntegrationV1|IntegrationV2}:Shadow:Enabled = false,
     /// deployed), and its tables have to be there with a position and a Marten progression; otherwise the call is
     /// refused with a 400. Whether the shadow got far enough is up to the caller: whatever it is short of, the live
     /// projection catches up on after the swap.
     ///
     /// The live projection is stopped for the duration of the promotion and started again afterwards, unless it was
     /// meant to be stopped. The call answers once the promotion is done. A promotion that was interrupted after its
-    /// SQL Server half is finished by calling this again, or by the next start of the host.
+    /// read model half is finished by calling this again, or by the next start of the host.
     /// </remarks>
     /// <param name="id">The live or the shadow projection id, case-insensitive, with or without the ":All" shard suffix
     /// (e.g. "RoadNetworkChangesPbsProjection" or "RoadNetworkChangesPbsTempProjection").</param>
@@ -45,7 +45,7 @@ public partial class ProjectionsController
     [HttpPost("{id}/promote")]
     public async Task<IActionResult> PromoteShadowReadModel(
         [FromRoute] string id,
-        [FromServices] IEnumerable<ShadowReadModelPromoter> promoters,
+        [FromServices] IEnumerable<IShadowReadModelPromoter> promoters,
         [FromServices] MartenProjectionDaemonAccessor daemonAccessor,
         [FromServices] MartenShardStopper shardStopper,
         [FromServices] IHostApplicationLifetime lifetime,
@@ -123,8 +123,7 @@ public partial class ProjectionsController
                 }
                 else
                 {
-                    var result = await promoter.PromoteAsync(cancellationToken);
-                    message = $"The {readModel.Name} shadow read model is now the live one: {result.Tables} table(s) moved from [{readModel.ShadowSchema}] to [{readModel.LiveSchema}], replacing {result.ReplacedTables}; put back {result.Views} view(s), {result.ViewIndexes} view index(es) and {result.Permissions} permission(s).";
+                    message = await promoter.PromoteAndDescribeAsync(cancellationToken);
                 }
             }
             catch (Exception ex)
@@ -171,7 +170,7 @@ public partial class ProjectionsController
         return Volatile.Read(ref _promotingShard) == shardName;
     }
 
-    private static ShadowReadModelPromoter? FindShadowReadModelPromoter(IEnumerable<ShadowReadModelPromoter> promoters, string id)
+    private static IShadowReadModelPromoter? FindShadowReadModelPromoter(IEnumerable<IShadowReadModelPromoter> promoters, string id)
     {
         return promoters.FirstOrDefault(promoter =>
         {

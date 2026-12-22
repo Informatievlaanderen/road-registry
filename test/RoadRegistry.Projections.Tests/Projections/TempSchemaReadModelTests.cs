@@ -4,6 +4,8 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RoadRegistry.BackOffice;
+using RoadRegistry.IntegrationV1.Schema;
+using RoadRegistry.IntegrationV2.Schema;
 using RoadRegistry.Pbs.Projections;
 using RoadRegistry.Pbs.Schema;
 using RoadRegistry.WmsWfsV2.Projections;
@@ -31,6 +33,38 @@ public class TempSchemaReadModelTests
             .UseSqlServer("Server=not-connected;Database=none;", o => o.UseNetTopologySuite());
 
         return new PbsContext(schema is null ? optionsBuilder.Options : optionsBuilder.UseSchema(schema).Options);
+    }
+
+    // PostgreSQL, and not opened either.
+    [Fact]
+    public void TheIntegrationShadowContextsMapEveryTableToTheShadowSchema()
+    {
+        static DbContextOptions<TContext> Options<TContext>(string? schema)
+            where TContext : DbContext
+        {
+            var optionsBuilder = new DbContextOptionsBuilder<TContext>()
+                .UseNpgsql("Host=not-connected;Database=none", o => o.UseNetTopologySuite());
+
+            return schema is null ? optionsBuilder.Options : optionsBuilder.UseSchema(schema).Options;
+        }
+
+        static string?[] Schemas(DbContext context)
+        {
+            return context.Model.GetEntityTypes().Where(x => x.GetTableName() is not null).Select(x => x.GetSchema()).Distinct().ToArray();
+        }
+
+        using var liveV1 = new IntegrationV1Context(Options<IntegrationV1Context>(null));
+        using var shadowV1 = new IntegrationV1Context(Options<IntegrationV1Context>(WellKnownSchemas.IntegrationV1TempSchema));
+        using var liveV2 = new IntegrationV2Context(Options<IntegrationV2Context>(null));
+        using var shadowV2 = new IntegrationV2Context(Options<IntegrationV2Context>(WellKnownSchemas.IntegrationV2TempSchema));
+
+        Schemas(liveV1).Should().Equal(WellKnownSchemas.IntegrationV1Schema);
+        Schemas(shadowV1).Should().Equal(WellKnownSchemas.IntegrationV1TempSchema);
+        Schemas(liveV2).Should().Equal(WellKnownSchemas.IntegrationV2Schema);
+        Schemas(shadowV2).Should().Equal(WellKnownSchemas.IntegrationV2TempSchema);
+
+        shadowV1.ProjectionStateSchema.Should().Be(WellKnownSchemas.IntegrationV1TempSchema);
+        shadowV2.ProjectionStateSchema.Should().Be(WellKnownSchemas.IntegrationV2TempSchema);
     }
 
     [Fact]
