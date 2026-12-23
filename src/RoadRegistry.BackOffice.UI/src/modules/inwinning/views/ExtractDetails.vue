@@ -224,12 +224,13 @@ export default defineComponent({
     },
     // Once a delivery is accepted there is nothing left for the uploader to do: no new upload, no new extract, and no
     // validation errors to act on. That includes a delivery whose processing failed afterwards - the uploader is served
-    // "Accepted" for it while Digitaal Vlaanderen is served "ProcessingFailed", because correcting it is Digitaal
-    // Vlaanderen's job. Its upload ticket does carry the errors, and its extract is not closed yet, which is the only
-    // thing that sets it apart from an ordinary accepted delivery - so it has to be recognised by its status, not by
-    // the extract being closed.
+    // "AcceptedPendingProcessing" for it while Digitaal Vlaanderen is served "ProcessingFailed", because correcting it
+    // is Digitaal Vlaanderen's job. Its upload ticket does carry the errors, and its extract is not closed yet - so it
+    // has to be recognised by its status, not by the extract being closed.
     deliveryAccepted(): boolean {
-      return this.extract?.uploadStatus === "Accepted";
+      return (
+        this.extract?.uploadStatus === "Accepted" || this.extract?.uploadStatus === "AcceptedPendingProcessing"
+      );
     },
     status() {
       if (!this.extract) {
@@ -238,6 +239,11 @@ export default defineComponent({
 
       if (this.extract.uploadStatus == "Accepted") {
         return "Goedgekeurd";
+      }
+
+      // Approved, but the road network has not taken the changes in yet.
+      if (this.extract.uploadStatus == "AcceptedPendingProcessing") {
+        return "Goedgekeurd (wachtend op implementatie)";
       }
 
       if (this.extract.gesloten) {
@@ -254,8 +260,8 @@ export default defineComponent({
             return "Automatische controles geslaagd";
           case "ManualValidationFailed":
             return "Afgekeurd";
-          // Only Digitaal Vlaanderen is served this status; the uploader is served "Accepted" instead, because
-          // their delivery was approved and it is not theirs to correct.
+          // Only Digitaal Vlaanderen is served this status; the uploader is served "AcceptedPendingProcessing"
+          // instead, because their delivery was approved and it is not theirs to correct.
           case "ProcessingFailed":
             return "Verworpen";
         }
