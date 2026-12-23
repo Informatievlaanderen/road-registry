@@ -77,7 +77,7 @@ public partial class ExtractsControllerTests
     // The list answers what the detail screen answers: a delivery that was approved and then refused by the road
     // network reads as approved to the organization that uploaded it, and the two screens never disagree.
     [Fact]
-    public async Task WhenADeliveryFailedProcessing_ThenItIsListedAsAcceptedForTheUploader()
+    public async Task WhenADeliveryFailedProcessing_ThenItIsListedAsAcceptedPendingProcessingForTheUploader()
     {
         // Arrange
         Mediator
@@ -94,6 +94,6 @@ public partial class ExtractsControllerTests
         var responseObject = Assert.IsType<ExtractsListResponse>(Assert.IsType<OkObjectResult>(result).Value);
 
         responseObject.Items.Single().UploadStatus
-            .Should().Be(nameof(RoadRegistry.Extracts.Schema.ExtractUploadStatus.Accepted));
+            .Should().Be(RoadRegistry.BackOffice.Api.Infrastructure.Extensions.ExtractUploadStatusExtensions.AcceptedPendingProcessing);
     }
 }

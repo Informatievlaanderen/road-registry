@@ -3,6 +3,7 @@
 using System.Security.Claims;
 using Abstractions.Extracts.V2;
 using Api.Infrastructure.Authentication;
+using Api.Infrastructure.Extensions;
 using Api.Inwinning;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
@@ -125,7 +126,7 @@ public partial class InwinningControllerTests
     // so it stays 'approved' for them; Digitaal Vlaanderen, who is mailed about it and does correct it, is told it
     // was rejected.
     [Fact]
-    public async Task WhenADeliveryFailedProcessing_ThenTheUploaderStillSeesItAsAccepted()
+    public async Task WhenADeliveryFailedProcessing_ThenTheUploaderSeesItAsAcceptedPendingProcessing()
     {
         // Arrange
         Mediator
@@ -141,7 +142,7 @@ public partial class InwinningControllerTests
         // Assert
         var responseObject = Assert.IsType<InwinningExtractsListResponse>(Assert.IsType<OkObjectResult>(result).Value);
 
-        responseObject.Items.Single().UploadStatus.Should().Be(nameof(ExtractUploadStatus.Accepted));
+        responseObject.Items.Single().UploadStatus.Should().Be(ExtractUploadStatusExtensions.AcceptedPendingProcessing);
     }
 
     [Fact]
