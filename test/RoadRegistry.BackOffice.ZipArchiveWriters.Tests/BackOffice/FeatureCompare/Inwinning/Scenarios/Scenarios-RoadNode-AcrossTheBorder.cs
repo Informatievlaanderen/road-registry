@@ -82,6 +82,34 @@ public class RoadNodeAcrossTheBorderScenarios : FeatureCompareTranslatorScenario
         NothingIsSentForTheRoadNodeAcrossTheBorder(changes);
     }
 
+    // Leaving the road node out is a decision, and the changes say so: whoever checks what became of the road nodes
+    // of the extract can tell it from a road node that got lost on the way.
+    [Fact]
+    public async Task WhenTheRoadCrossingTheBorderIsRemoved_ThenTheRoadNodeAcrossTheBorderIsNamedAsLeftForAnotherInwinning()
+    {
+        var zipArchive = BuildArchive(change => change.DataSet.RemoveRoadSegment(CrossingSegmentId));
+
+        var changes = await TranslateSucceeds(zipArchive);
+
+        changes.GetRoadNodeIdsLeftForAnotherInwinning().Should().BeEquivalentTo([new RoadNodeId(AcrossNodeId)]);
+    }
+
+    // The road node across the border is a schijnknoop: only one road of gemeente B runs on from where the road of
+    // gemeente A ended. A schijnknoop of the extract is normally either merged away or collected, and an upload that
+    // does neither with one is refused - so this is the case where being named as left out matters.
+    [Fact]
+    public async Task WhenTheRoadCrossingTheBorderIsRemovedAndTheRoadNodeAcrossTheBorderIsASchijnknoop_ThenItIsNotSentAndNamedAsLeftForAnotherInwinning()
+    {
+        var zipArchive = BuildArchive(
+            change => change.DataSet.RemoveRoadSegment(CrossingSegmentId),
+            roadNodeAcrossTheBorderIsSchijnknoop: true);
+
+        var changes = await TranslateSucceeds(zipArchive);
+
+        NothingIsSentForTheRoadNodeAcrossTheBorder(changes);
+        changes.GetRoadNodeIdsLeftForAnotherInwinning().Should().BeEquivalentTo([new RoadNodeId(AcrossNodeId)]);
+    }
+
     // The same when no road of gemeente B meets at the road node. It is an eindknoop without a road then, which the
     // uploader should have removed - but that is the road network's to say, it knows what else runs to the road node.
     [Fact]
@@ -118,6 +146,7 @@ public class RoadNodeAcrossTheBorderScenarios : FeatureCompareTranslatorScenario
         var changes = await TranslateSucceeds(zipArchive);
 
         changes.OfType<ModifyRoadNodeChange>().Should().ContainSingle(x => x.RoadNodeId == new RoadNodeId(AcrossNodeId));
+        changes.GetRoadNodeIdsLeftForAnotherInwinning().Should().BeEmpty();
     }
 
     // And the other way around: a road node inside the contour that is left without a road is the uploader's own to
@@ -130,6 +159,7 @@ public class RoadNodeAcrossTheBorderScenarios : FeatureCompareTranslatorScenario
         var changes = await TranslateSucceeds(zipArchive);
 
         changes.OfType<ModifyRoadNodeChange>().Should().ContainSingle(x => x.RoadNodeId == new RoadNodeId(WestNodeId));
+        changes.GetRoadNodeIdsLeftForAnotherInwinning().Should().BeEmpty();
     }
 
     // The uploader removes the road node as well. No road of gemeente B meets at it, so removing the road left it an
@@ -148,6 +178,7 @@ public class RoadNodeAcrossTheBorderScenarios : FeatureCompareTranslatorScenario
         var changes = await TranslateSucceeds(zipArchive);
 
         changes.OfType<RemoveRoadNodeChange>().Should().ContainSingle(x => x.RoadNodeId == new RoadNodeId(AcrossNodeId));
+        changes.GetRoadNodeIdsLeftForAnotherInwinning().Should().BeEmpty();
     }
 
     // The roads of gemeente B still meet at the road node and the uploader removes it anyway. The removal is sent all
@@ -165,6 +196,7 @@ public class RoadNodeAcrossTheBorderScenarios : FeatureCompareTranslatorScenario
         var changes = await TranslateSucceeds(zipArchive);
 
         changes.OfType<RemoveRoadNodeChange>().Should().ContainSingle(x => x.RoadNodeId == new RoadNodeId(AcrossNodeId));
+        changes.GetRoadNodeIdsLeftForAnotherInwinning().Should().BeEmpty();
     }
 
     private static void NothingIsSentForTheRoadNodeAcrossTheBorder(TranslatedChanges changes)
@@ -176,7 +208,8 @@ public class RoadNodeAcrossTheBorderScenarios : FeatureCompareTranslatorScenario
 
     private System.IO.Compression.ZipArchive BuildArchive(
         Action<ExtractsZipArchiveChangeDataSetBuilder> change,
-        bool neighbourHasRoadsAtTheRoadNode = true)
+        bool neighbourHasRoadsAtTheRoadNode = true,
+        bool roadNodeAcrossTheBorderIsSchijnknoop = false)
     {
         return new InwinningZipArchiveBuilder(fixture => fixture.Freeze(RoadSegmentStatusV2.Gerealiseerd))
             .WithIntegration((builder, _) =>
@@ -191,9 +224,15 @@ public class RoadNodeAcrossTheBorderScenarios : FeatureCompareTranslatorScenario
                 // The road node across the border itself is in the extract, so the integration data only holds the
                 // far ends of the roads of gemeente B (see RoadNodesZipArchiveWriter.WriteIntegration).
                 AddRoadNode(builder, builder.DataSet, EastNodeId, East, RoadNodeTypeV2.Eindknoop);
-                AddRoadNode(builder, builder.DataSet, SouthNodeId, South, RoadNodeTypeV2.Eindknoop);
-
                 AddRoadSegment(builder, builder.DataSet, EastSegmentId, Across, East);
+
+                // A schijnknoop has exactly two roads: the one crossing the border and a single one of gemeente B.
+                if (roadNodeAcrossTheBorderIsSchijnknoop)
+                {
+                    return;
+                }
+
+                AddRoadNode(builder, builder.DataSet, SouthNodeId, South, RoadNodeTypeV2.Eindknoop);
                 AddRoadSegment(builder, builder.DataSet, SouthSegmentId, Across, South);
             })
             .WithExtract((builder, _) =>
@@ -202,7 +241,9 @@ public class RoadNodeAcrossTheBorderScenarios : FeatureCompareTranslatorScenario
 
                 AddRoadNode(builder, builder.DataSet, WestNodeId, West, RoadNodeTypeV2.Eindknoop);
                 AddRoadNode(builder, builder.DataSet, InsideNodeId, Inside, RoadNodeTypeV2.Validatieknoop);
-                AddRoadNode(builder, builder.DataSet, AcrossNodeId, Across, neighbourHasRoadsAtTheRoadNode ? RoadNodeTypeV2.EchteKnoop : RoadNodeTypeV2.Eindknoop);
+                AddRoadNode(builder, builder.DataSet, AcrossNodeId, Across, roadNodeAcrossTheBorderIsSchijnknoop
+                    ? RoadNodeTypeV2.Schijnknoop
+                    : neighbourHasRoadsAtTheRoadNode ? RoadNodeTypeV2.EchteKnoop : RoadNodeTypeV2.Eindknoop);
 
                 AddRoadSegment(builder, builder.DataSet, InsideSegmentId, West, Inside);
                 AddRoadSegment(builder, builder.DataSet, CrossingSegmentId, Inside, Across);

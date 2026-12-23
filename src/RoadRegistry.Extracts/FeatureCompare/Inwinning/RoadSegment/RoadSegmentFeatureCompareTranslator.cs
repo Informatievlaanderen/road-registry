@@ -196,6 +196,9 @@ public class RoadSegmentFeatureCompareTranslator : FeatureCompareTranslatorBase<
     // nothing at all is sent for it. Both conditions have to hold: a road node inside the zone that is left without a
     // road is the uploader's own to clean up, and it is the road network's to say so.
     //
+    // Leaving a road node out is said out loud: the changes list which ones (GetRoadNodeIdsLeftForAnotherInwinning),
+    // so a check on what became of the road nodes of the extract can tell this decision from a road node that was lost.
+    //
     // A road node the uploader removed is not touched here: that removal is sent, wherever the road node lies.
     private TranslatedChanges LeaveOutRoadNodesOutsideTransactionZoneWithoutRoadSegment(
         TranslatedChanges changes,
@@ -241,7 +244,7 @@ public class RoadSegmentFeatureCompareTranslator : FeatureCompareTranslatorBase<
                 continue;
             }
 
-            changes.TryRemoveModifyRoadNodeChange(roadNode.RoadNodeId);
+            changes.TryLeaveRoadNodeForAnotherInwinning(roadNode.RoadNodeId);
 
             _logger.LogInformation(
                 "Road node {RoadNodeId} lies outside the transaction zone and no road segment of the upload runs to it: it is left for the neighbouring municipality to collect",
