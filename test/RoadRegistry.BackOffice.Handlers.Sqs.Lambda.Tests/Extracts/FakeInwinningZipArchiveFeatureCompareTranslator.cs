@@ -6,8 +6,15 @@ using RoadRegistry.Extracts.Uploads;
 
 public sealed class FakeInwinningZipArchiveFeatureCompareTranslator : IZipArchiveFeatureCompareTranslator
 {
+    private readonly TranslatedChanges? _translatedChanges;
+
+    public FakeInwinningZipArchiveFeatureCompareTranslator(TranslatedChanges? translatedChanges = null)
+    {
+        _translatedChanges = translatedChanges;
+    }
+
     public Task<TranslatedChanges> TranslateAsync(ZipArchive archive, ZipArchiveMetadata zipArchiveMetadata, CancellationToken cancellationToken)
     {
-        return Task.FromResult(TranslatedChanges.Empty);
+        return Task.FromResult(_translatedChanges ?? TranslatedChanges.Empty);
     }
 }
