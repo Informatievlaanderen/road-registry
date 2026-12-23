@@ -1,3 +1,11 @@
+## [5.39.14](https://github.com/informatievlaanderen/road-registry/compare/v5.39.13...v5.39.14) (2026-12-23)
+
+
+### Bug Fixes
+
+* **inwinning:** accept a schijnknoop the feature compare leaves for another inwinning ([277cf66](https://github.com/informatievlaanderen/road-registry/commit/277cf6685dc81d3877319a4987825f2240761779))
+* **inwinning:** show the uploader a delivery that failed processing as approved pending implementation GAWR-7941 ([a5d5f14](https://github.com/informatievlaanderen/road-registry/commit/a5d5f14a968aa9d45d35cd295e4efd662c20c196))
+
 ## [5.39.13](https://github.com/informatievlaanderen/road-registry/compare/v5.39.12...v5.39.13) (2026-12-22)
 
 
