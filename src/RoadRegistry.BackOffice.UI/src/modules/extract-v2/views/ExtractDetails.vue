@@ -163,6 +163,12 @@ export default defineComponent({
         return "Aanvaard";
       }
 
+      // Approved, but the road network has not taken the changes in yet. Only Digitaal Vlaanderen is served
+      // "ProcessingFailed" for such a delivery.
+      if (this.extract.uploadStatus == "AcceptedPendingProcessing") {
+        return "Goedgekeurd (wachtend op implementatie)";
+      }
+
       if (this.extract.gesloten) {
         return "Gesloten";
       }

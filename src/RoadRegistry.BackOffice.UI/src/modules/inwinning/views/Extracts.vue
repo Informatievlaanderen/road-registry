@@ -145,6 +145,11 @@ export default defineComponent({
         return "Goedgekeurd";
       }
 
+      // Approved, but the road network has not taken the changes in yet.
+      if (extract.uploadStatus == "AcceptedPendingProcessing") {
+        return "Goedgekeurd (wachtend op implementatie)";
+      }
+
       if (extract.gesloten) {
         return "Gesloten";
       }
@@ -159,8 +164,8 @@ export default defineComponent({
             return "Automatische controles geslaagd";
           case "ManualValidationFailed":
             return "Afgekeurd";
-          // Only Digitaal Vlaanderen is served this status; the uploader is served "Accepted" instead, because
-          // their delivery was approved and it is not theirs to correct.
+          // Only Digitaal Vlaanderen is served this status; the uploader is served "AcceptedPendingProcessing"
+          // instead, because their delivery was approved and it is not theirs to correct.
           case "ProcessingFailed":
             return "Verworpen";
         }
