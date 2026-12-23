@@ -129,9 +129,23 @@ public sealed class UploadInwinningExtractSqsLambdaRequestHandler : SqsLambdaHan
                         .Where(x => actualSchijnknoopIds.Contains(x.RoadNodeId))
                         .Select(x => x.RoadNodeId)
                         .ToArray();
+
+                    // A schijnknoop across the border of the zone that no road of the upload runs to any more is left
+                    // for the inwinning of the neighbouring municipality. The feature compare sends nothing for it and
+                    // says so, which makes it a decision rather than a schijnknoop that got lost.
+                    var schijnknoopIdsLeftForAnotherInwinning = changes.GetRoadNodeIdsLeftForAnotherInwinning()
+                        .Where(x => actualSchijnknoopIds.Contains(x))
+                        .ToArray();
+                    if (schijnknoopIdsLeftForAnotherInwinning.Length > 0)
+                    {
+                        Logger.LogInformation("Upload inwinning extract (niscode {NisCode}, DownloadId {DownloadId}, UploadId {UploadId}) schijnknopen {RoadNodeIds} are left for another inwinning to collect",
+                            inwinningszone.NisCode, request.Request.DownloadId, request.Request.UploadId, string.Join(",", schijnknoopIdsLeftForAnotherInwinning));
+                    }
+
                     var unrecognizedActualSchijnknoopIds = actualSchijnknoopIds
                         .Except(removedSchijnknoopIds)
                         .Except(modifiedSchijnknoopIds)
+                        .Except(schijnknoopIdsLeftForAnotherInwinning)
                         .ToArray();
 
                     if (unrecognizedActualSchijnknoopIds.Any())

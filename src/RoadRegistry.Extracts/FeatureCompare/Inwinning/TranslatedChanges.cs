@@ -21,6 +21,7 @@ public sealed class TranslatedChanges : IReadOnlyCollection<IRoadNetworkChange>,
     private readonly Dictionary<RoadSegmentId, ModifyRoadSegmentChange> _modifyRoadSegmentChanges = new();
     private readonly Dictionary<RoadSegmentId, RemoveRoadSegmentChange> _removeRoadSegmentChanges = new();
     private readonly List<RoadSegmentId> _identicalRoadSegmentIds = new();
+    private readonly List<RoadNodeId> _roadNodeIdsLeftForAnotherInwinning = new();
 
     private readonly record struct IndexedAddRoadSegmentChange(int Index, AddRoadSegmentChange Change);
 
@@ -35,6 +36,11 @@ public sealed class TranslatedChanges : IReadOnlyCollection<IRoadNetworkChange>,
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     public IReadOnlyCollection<RoadSegmentId> GetIdenticalRoadSegmentIds() => _identicalRoadSegmentIds;
+
+    // The road nodes of the extract that are deliberately left out of the changes: nothing is sent for them, and
+    // whoever checks that every road node of the extract was dealt with has to know that this was a decision rather
+    // than a road node that got lost on the way.
+    public IReadOnlyCollection<RoadNodeId> GetRoadNodeIdsLeftForAnotherInwinning() => _roadNodeIdsLeftForAnotherInwinning;
 
     public TranslatedChanges AppendChange(AddRoadNodeChange change)
     {
@@ -161,7 +167,9 @@ public sealed class TranslatedChanges : IReadOnlyCollection<IRoadNetworkChange>,
         return change is not null;
     }
 
-    public bool TryRemoveModifyRoadNodeChange(RoadNodeId id)
+    // Takes the road node out of the changes and remembers that it was left out on purpose
+    // (see GetRoadNodeIdsLeftForAnotherInwinning).
+    public bool TryLeaveRoadNodeForAnotherInwinning(RoadNodeId id)
     {
         if (!_modifyRoadNodeChanges.TryGetValue(id, out var change))
         {
@@ -174,6 +182,7 @@ public sealed class TranslatedChanges : IReadOnlyCollection<IRoadNetworkChange>,
         _changes.RemoveAt(removedIndex);
         _modifyRoadNodeChanges.Remove(id);
         ShiftAddRoadSegmentIndexesAfter(removedIndex);
+        _roadNodeIdsLeftForAnotherInwinning.Add(id);
         return true;
     }
 
@@ -248,7 +257,7 @@ public sealed class TranslatedChanges : IReadOnlyCollection<IRoadNetworkChange>,
         }
 
         return _changes.SequenceEqual(other._changes);
-        // exclude _identicalRoadSegmentIds since it's only informational for Inwinning
+        // exclude _identicalRoadSegmentIds and _roadNodeIdsLeftForAnotherInwinning since they're only informational for Inwinning
     }
 
     public override bool Equals(object? obj)
