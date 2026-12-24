@@ -59,6 +59,10 @@ public partial class ExtractenController
                 GeuploadOp = x.UploadedOn,
                 Url = x.QualityReportUrl
             }).ToArray();
+            var uploadStatus = response.UploadStatus.AsSeenBy(response.Approved, response.Closed, HttpContext);
+            // The ticket follows the latest upload. Once the extract is approved that upload can be one Digitaal Vlaanderen
+            // did to get it processed, and its progress and errors are not for the uploader to see.
+            var ticketId = uploadStatus == ExtractUploadStatusExtensions.AcceptedPendingProcessing ? null : response.TicketId;
 
             return Ok(new ExtractDetailsResponseBody
             {
@@ -71,9 +75,9 @@ public partial class ExtractenController
                 DownloadStatus = response.DownloadStatus,
                 GedownloadOp = response.DownloadedOn,
                 // The detail screen shows the same status as the list, so it answers the same way.
-                UploadStatus = response.UploadStatus.AsSeenBy(response.Approved, response.Closed, HttpContext),
+                UploadStatus = uploadStatus,
                 UploadId = response.UploadId,
-                TicketId = response.TicketId,
+                TicketId = ticketId,
                 Gesloten = response.Closed,
                 Goedgekeurd = response.Approved,
                 Kwaliteitsrapporten = kwaliteitsrapporten

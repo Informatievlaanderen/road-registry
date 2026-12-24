@@ -29,14 +29,14 @@ public partial class ExtractsControllerTests : IAsyncLifetime
         Fixture = new RoadNetworkTestData().ObjectProvider;
         Mediator = new Mock<IMediator>();
         TestOrgCode = Fixture.Create<OrganizationOvoCode>();
-        Controller = BuildController();
+        Controller = BuildController(new Claim("vo_orgcode", TestOrgCode));
     }
 
-    private ExtractenController BuildController()
+    protected ExtractenController BuildController(params Claim[] claims)
     {
         var httpContext = new DefaultHttpContext
         {
-            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("vo_orgcode", TestOrgCode)]))
+            User = new ClaimsPrincipal(new ClaimsIdentity(claims))
         };
 
         return new ExtractenController(new BackofficeApiControllerContext(

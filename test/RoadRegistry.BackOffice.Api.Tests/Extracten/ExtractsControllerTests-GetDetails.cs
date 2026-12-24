@@ -93,6 +93,76 @@ public partial class ExtractsControllerTests
         responseObject.Contour.Should().Be(contour.ToGeoJson());
     }
 
+    // Once the extract is approved, a later upload is Digitaal Vlaanderen's doing. Its ticket carries the progress and
+    // the errors of that upload, so the uploader is not handed the ticket until the extract is closed.
+    [Theory]
+    [InlineData(nameof(RoadRegistry.Extracts.Schema.ExtractUploadStatus.Processing))]
+    [InlineData(nameof(RoadRegistry.Extracts.Schema.ExtractUploadStatus.AutomaticValidationFailed))]
+    [InlineData(nameof(RoadRegistry.Extracts.Schema.ExtractUploadStatus.ProcessingFailed))]
+    public async Task WhenTheExtractIsApprovedAndOpen_ThenTheUploaderGetsNoTicket(string uploadStatus)
+    {
+        GivenExtractDetails(uploadStatus, approved: true, closed: false);
+
+        var result = await Controller.GetExtractDetails(Fixture.Create<DownloadId>(), CancellationToken.None);
+
+        var responseObject = Assert.IsType<ExtractDetailsResponseBody>(Assert.IsType<OkObjectResult>(result).Value);
+        responseObject.UploadStatus.Should().Be(RoadRegistry.BackOffice.Api.Infrastructure.Extensions.ExtractUploadStatusExtensions.AcceptedPendingProcessing);
+        responseObject.TicketId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task WhenTheExtractIsApprovedAndOpen_ThenDigitaalVlaanderenGetsTheTicket()
+    {
+        var ticketId = GivenExtractDetails(nameof(RoadRegistry.Extracts.Schema.ExtractUploadStatus.Processing), approved: true, closed: false);
+        var controller = BuildController(new System.Security.Claims.Claim("vo_orgcode", OrganizationOvoCode.DigitaalVlaanderen));
+
+        var result = await controller.GetExtractDetails(Fixture.Create<DownloadId>(), CancellationToken.None);
+
+        var responseObject = Assert.IsType<ExtractDetailsResponseBody>(Assert.IsType<OkObjectResult>(result).Value);
+        responseObject.TicketId.Should().Be(ticketId.ToString());
+    }
+
+    [Fact]
+    public async Task WhenTheExtractIsApprovedAndClosed_ThenTheUploaderGetsTheTicket()
+    {
+        var ticketId = GivenExtractDetails(nameof(RoadRegistry.Extracts.Schema.ExtractUploadStatus.Accepted), approved: true, closed: true);
+
+        var result = await Controller.GetExtractDetails(Fixture.Create<DownloadId>(), CancellationToken.None);
+
+        var responseObject = Assert.IsType<ExtractDetailsResponseBody>(Assert.IsType<OkObjectResult>(result).Value);
+        responseObject.TicketId.Should().Be(ticketId.ToString());
+    }
+
+    [Fact]
+    public async Task WhenTheExtractIsNotApproved_ThenTheUploaderGetsTheTicket()
+    {
+        var ticketId = GivenExtractDetails(nameof(RoadRegistry.Extracts.Schema.ExtractUploadStatus.AutomaticValidationFailed), approved: null, closed: false);
+
+        var result = await Controller.GetExtractDetails(Fixture.Create<DownloadId>(), CancellationToken.None);
+
+        var responseObject = Assert.IsType<ExtractDetailsResponseBody>(Assert.IsType<OkObjectResult>(result).Value);
+        responseObject.TicketId.Should().Be(ticketId.ToString());
+    }
+
+    private TicketId GivenExtractDetails(string uploadStatus, bool? approved, bool closed)
+    {
+        var ticketId = new TicketId(Guid.NewGuid());
+
+        Mediator
+            .Setup(x => x.Send(It.IsAny<ExtractDetailsRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ExtractDetailsResponse
+            {
+                DownloadId = Fixture.Create<DownloadId>(),
+                Contour = MultiPolygon.Empty,
+                UploadStatus = uploadStatus,
+                Approved = approved,
+                Closed = closed,
+                TicketId = ticketId
+            });
+
+        return ticketId;
+    }
+
     private MultiPolygon GivenExtractDetailsWithContourInLambert08()
     {
         var contour = (MultiPolygon)new NetTopologySuite.IO.WKTReader().Read("MULTIPOLYGON (((655000 710000, 655000 711000, 656000 711000, 656000 710000, 655000 710000)))");
