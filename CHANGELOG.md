@@ -1,3 +1,10 @@
+## [5.47.1](https://github.com/informatievlaanderen/road-registry/compare/v5.47.0...v5.47.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **inwinning:** hide upload feedback from the uploader once the extract is approved GAWR-7941 ([fa2e82e](https://github.com/informatievlaanderen/road-registry/commit/fa2e82eaf65cf0ac1a209b24a51b4269a863eea2))
+
 # [5.47.0](https://github.com/informatievlaanderen/road-registry/compare/v5.46.0...v5.47.0) (2026-12-24)
 
 
