@@ -1,3 +1,10 @@
+## [5.47.2](https://github.com/informatievlaanderen/road-registry/compare/v5.47.1...v5.47.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **integration:** skip grade separated junction events before its migration GAWR-7915 ([9082be0](https://github.com/informatievlaanderen/road-registry/commit/9082be07c9d25581b2aa3eac488f6671381459a4))
+
 ## [5.47.1](https://github.com/informatievlaanderen/road-registry/compare/v5.47.0...v5.47.1) (2026-12-24)
 
 
