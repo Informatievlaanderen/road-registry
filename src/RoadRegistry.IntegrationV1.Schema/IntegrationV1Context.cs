@@ -8,7 +8,8 @@ using Records;
 
 // The integration database (PostgreSQL) read model of what is not ingewonnen, filled from Marten by
 // RoadNetworkChangesIntegrationV1Projection. It keeps the structure of the tables the Integration.ProjectionHost fills
-// from SqlStreamStore. An object that is ingewonnen leaves it, and lives on in the IntegrationV2Context.
+// from SqlStreamStore. An object that is ingewonnen leaves it, and lives on in the IntegrationV2Context; only its versions
+// stay.
 public class IntegrationV1Context : RunnerDbContext<IntegrationV1Context>, ISchemaScopedDbContext
 {
     public IntegrationV1Context()
@@ -38,6 +39,11 @@ public class IntegrationV1Context : RunnerDbContext<IntegrationV1Context>, ISche
     public DbSet<RoadSegmentRecord> RoadSegments { get; set; }
     public DbSet<GradeSeparatedJunctionRecord> GradeSeparatedJunctions { get; set; }
     public DbSet<MigratedObjectRecord> MigratedObjects { get; set; }
+
+    // One row per event of an object. Unlike the tables of the current state, these keep what is ingewonnen.
+    public DbSet<RoadNodeVersionRecord> RoadNodeVersions { get; set; }
+    public DbSet<RoadSegmentVersionRecord> RoadSegmentVersions { get; set; }
+    public DbSet<GradeSeparatedJunctionVersionRecord> GradeSeparatedJunctionVersions { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

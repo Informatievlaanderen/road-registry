@@ -29,7 +29,7 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
     {
         // An import has a history of its own from before the road registry: every part of it says who made it and when.
         When<IEvent<ImportedRoadSegment>>((context, e, ct) =>
-            Add(context, e.Data.RoadSegmentId, segment =>
+            Add(context, e, e.Data.RoadSegmentId, segment =>
             {
                 SetAttributes(segment, e.Data.Status, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.MaintenanceAuthority);
                 SetMethod(segment, e.Data.GeometryDrawMethod);
@@ -69,7 +69,7 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
             }, ct));
 
         When<IEvent<RoadSegmentAdded>>((context, e, ct) =>
-            Add(context, e.Data.RoadSegmentId, segment =>
+            Add(context, e, e.Data.RoadSegmentId, segment =>
             {
                 SetAttributes(segment, e.Data.Status, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.MaintenanceAuthority);
                 SetMethod(segment, e.Data.GeometryDrawMethod);
@@ -86,7 +86,7 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
 
         // Carries the whole road segment, so it can also start one. The road numbers have events of their own.
         When<IEvent<RoadSegmentModified>>((context, e, ct) =>
-            AddOrModify(context, e.Data.RoadSegmentId, e.Data.Version, e.Data.Provenance, segment =>
+            AddOrModify(context, e, e.Data.RoadSegmentId, e.Data.Version, e.Data.Provenance, segment =>
             {
                 SetAttributes(segment, e.Data.Status, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.MaintenanceAuthority);
                 SetMethod(segment, e.Data.GeometryDrawMethod);
@@ -100,7 +100,7 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
 
         // Carries only what changed. A side that is carried without a street name lost the one it had.
         When<IEvent<RoadSegmentAttributesModified>>((context, e, ct) =>
-            Modify(context, e.Data.RoadSegmentId, e.Data.Version, e.Data.Provenance, segment =>
+            Modify(context, e, e.Data.RoadSegmentId, e.Data.Version, e.Data.Provenance, segment =>
             {
                 SetAttributes(segment, e.Data.Status, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.MaintenanceAuthority);
                 if (e.Data.LeftSide is not null)
@@ -115,7 +115,7 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
             }, ct));
 
         When<IEvent<RoadSegmentGeometryModified>>((context, e, ct) =>
-            Modify(context, e.Data.RoadSegmentId, e.Data.Version, e.Data.Provenance, segment =>
+            Modify(context, e, e.Data.RoadSegmentId, e.Data.Version, e.Data.Provenance, segment =>
             {
                 SetGeometry(segment, e.Data.Geometry, e.Data.GeometryVersion);
                 SetDynamicAttributes(segment, e.Data.Lanes, e.Data.Surfaces, e.Data.Widths, e.Data.Provenance);
@@ -124,7 +124,7 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
         // Null is a side that does not change. Comes from the street name registry rather than from an organization, so
         // the one that made the last change stays.
         When<IEvent<RoadSegmentStreetNamesChanged>>((context, e, ct) =>
-            Update(context, e.Data.RoadSegmentId, segment =>
+            Update(context, e, e.Data.RoadSegmentId, segment =>
             {
                 segment.LeftSideStreetNameId = e.Data.LeftSideStreetNameId ?? segment.LeftSideStreetNameId;
                 segment.RightSideStreetNameId = e.Data.RightSideStreetNameId ?? segment.RightSideStreetNameId;
@@ -133,26 +133,26 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
             }, ct));
 
         When<IEvent<RoadSegmentAddedToEuropeanRoad>>((context, e, ct) =>
-            ModifyRoads(context, e.Data.RoadSegmentId, e.Data.RoadSegmentVersion, e.Data.Provenance, segment =>
+            ModifyRoads(context, e, e.Data.RoadSegmentId, e.Data.RoadSegmentVersion, e.Data.Provenance, segment =>
                 Write(segment.EuropeanRoads, e.Data.AttributeId, Origin.Of(e.Data.Provenance), x => x.Number = e.Data.Number), ct));
         When<IEvent<RoadSegmentRemovedFromEuropeanRoad>>((context, e, ct) =>
-            ModifyRoads(context, e.Data.RoadSegmentId, e.Data.RoadSegmentVersion, e.Data.Provenance, segment =>
+            ModifyRoads(context, e, e.Data.RoadSegmentId, e.Data.RoadSegmentVersion, e.Data.Provenance, segment =>
                 Remove(segment.EuropeanRoads.Where(x => x.Id == e.Data.AttributeId), e.Data.Provenance), ct));
         When<IEvent<RoadSegmentAddedToNationalRoad>>((context, e, ct) =>
-            ModifyRoads(context, e.Data.RoadSegmentId, e.Data.RoadSegmentVersion, e.Data.Provenance, segment =>
+            ModifyRoads(context, e, e.Data.RoadSegmentId, e.Data.RoadSegmentVersion, e.Data.Provenance, segment =>
                 Write(segment.NationalRoads, e.Data.AttributeId, Origin.Of(e.Data.Provenance), x => x.Number = e.Data.Number), ct));
         When<IEvent<RoadSegmentRemovedFromNationalRoad>>((context, e, ct) =>
-            ModifyRoads(context, e.Data.RoadSegmentId, e.Data.RoadSegmentVersion, e.Data.Provenance, segment =>
+            ModifyRoads(context, e, e.Data.RoadSegmentId, e.Data.RoadSegmentVersion, e.Data.Provenance, segment =>
                 Remove(segment.NationalRoads.Where(x => x.Id == e.Data.AttributeId), e.Data.Provenance), ct));
         When<IEvent<RoadSegmentAddedToNumberedRoad>>((context, e, ct) =>
-            ModifyRoads(context, e.Data.RoadSegmentId, e.Data.RoadSegmentVersion, e.Data.Provenance, segment =>
+            ModifyRoads(context, e, e.Data.RoadSegmentId, e.Data.RoadSegmentVersion, e.Data.Provenance, segment =>
                 Write(segment.NumberedRoads, e.Data.AttributeId, Origin.Of(e.Data.Provenance), x => SetNumberedRoad(x, e.Data.Number, e.Data.Direction, e.Data.Ordinal)), ct));
         When<IEvent<RoadSegmentRemovedFromNumberedRoad>>((context, e, ct) =>
-            ModifyRoads(context, e.Data.RoadSegmentId, e.Data.RoadSegmentVersion, e.Data.Provenance, segment =>
+            ModifyRoads(context, e, e.Data.RoadSegmentId, e.Data.RoadSegmentVersion, e.Data.Provenance, segment =>
                 Remove(segment.NumberedRoads.Where(x => x.Id == e.Data.AttributeId), e.Data.Provenance), ct));
 
         When<IEvent<RoadSegmentRemoved>>((context, e, ct) =>
-            Update(context, e.Data.RoadSegmentId, segment =>
+            Update(context, e, e.Data.RoadSegmentId, segment =>
             {
                 segment.IsRemoved = true;
                 segment.SetVersion(e.Data.Provenance);
@@ -169,9 +169,9 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
         When<IEvent<OutlinedRoadSegmentRemoved>>((_, _, _) => Task.CompletedTask);
 
         // Ingewonnen, or removed along with what was.
-        When<IEvent<RoadSegmentWasMigrated>>((context, e, ct) => Delete(context, e.Data.RoadSegmentId.ToInt32(), ct));
-        When<IEvent<RoadSegmentWasRemovedBecauseOfMigration>>((context, e, ct) => Delete(context, e.Data.RoadSegmentId.ToInt32(), ct));
-        When<IEvent<RoadSegmentWasRemoved>>((context, e, ct) => Delete(context, e.Data.RoadSegmentId.ToInt32(), ct));
+        When<IEvent<RoadSegmentWasMigrated>>((context, e, ct) => Delete(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, isRemoved: false, ct));
+        When<IEvent<RoadSegmentWasRemovedBecauseOfMigration>>((context, e, ct) => Delete(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, isRemoved: true, ct));
+        When<IEvent<RoadSegmentWasRemoved>>((context, e, ct) => Delete(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, isRemoved: true, ct));
     }
 
     // One set of queries for the whole batch instead of one per event.
@@ -227,7 +227,7 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
     }
 
     // An upsert, because a replay from before the projection-state position delivers a created event again.
-    private async Task Add(IntegrationV1Context context, int id, Action<RoadSegmentRecord> write, CancellationToken ct)
+    private async Task Add(IntegrationV1Context context, IEvent e, int id, Action<RoadSegmentRecord> write, CancellationToken ct)
     {
         var segment = await Find(context, id, ct);
         if (segment is null)
@@ -238,9 +238,10 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
 
         segment.IsRemoved = false;
         write(segment);
+        context.AddVersion(e, segment);
     }
 
-    private async Task AddOrModify(IntegrationV1Context context, int id, int version, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct)
+    private async Task AddOrModify(IntegrationV1Context context, IEvent e, int id, int version, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct)
     {
         var segment = await Find(context, id, ct);
         if (segment is null)
@@ -258,11 +259,12 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
         write(segment);
         segment.Version = version;
         segment.SetVersion(provenance);
+        context.AddVersion(e, segment);
     }
 
-    private Task Modify(IntegrationV1Context context, int id, int version, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct)
+    private Task Modify(IntegrationV1Context context, IEvent e, int id, int version, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct)
     {
-        return Update(context, id, segment =>
+        return Update(context, e, id, segment =>
         {
             write(segment);
             segment.Version = version;
@@ -271,15 +273,15 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
     }
 
     // Not every change to a road number made a new version of the road segment.
-    private Task ModifyRoads(IntegrationV1Context context, int id, int? version, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct)
+    private Task ModifyRoads(IntegrationV1Context context, IEvent e, int id, int? version, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct)
     {
         return version is not null
-            ? Modify(context, id, version.Value, provenance, write, ct)
-            : Update(context, id, write, ct, allowMissing: true);
+            ? Modify(context, e, id, version.Value, provenance, write, ct)
+            : Update(context, e, id, write, ct, allowMissing: true);
     }
 
     // See IntegrationV1ProjectionExtensions.Update.
-    private async Task Update(IntegrationV1Context context, int id, Action<RoadSegmentRecord> write, CancellationToken ct, bool allowMissing = false)
+    private async Task Update(IntegrationV1Context context, IEvent e, int id, Action<RoadSegmentRecord> write, CancellationToken ct, bool allowMissing = false)
     {
         var segment = await Find(context, id, ct);
         if (segment is null)
@@ -293,11 +295,12 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
         }
 
         write(segment);
+        context.AddVersion(e, segment);
     }
 
     // Not flagged is_removed but gone, with everything under it. Most of these events are about a road segment that
-    // left before, or never was here.
-    private async Task Delete(IntegrationV1Context context, int id, CancellationToken ct)
+    // left before, or never was here. Its versions stay.
+    private async Task Delete(IntegrationV1Context context, IEvent e, int id, ProvenanceData provenance, bool isRemoved, CancellationToken ct)
     {
         var segment = await Find(context, id, ct);
         if (segment is null)
@@ -307,6 +310,7 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
 
         // What this batch added to the road segment has to be known before it can go along with it.
         context.Entry(segment).DetectChanges();
+        context.AddMigratedVersion(e, segment, provenance, isRemoved);
         context.RoadSegments.Remove(segment);
         await context.RememberMigrated<RoadSegmentRecord>(id, ct);
     }
@@ -438,6 +442,7 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
         }
 
         record.IsRemoved = false;
+        record.IsRemovedByCurrentEvent = false;
         write(record);
         record.SetVersion(origin.Since, origin.OrganizationId);
     }
@@ -447,6 +452,7 @@ public class RoadSegmentIntegrationV1Projection : RunnerDbContextRoadNetworkChan
         foreach (var record in records.Where(x => !x.IsRemoved))
         {
             record.IsRemoved = true;
+            record.IsRemovedByCurrentEvent = true;
             record.SetVersion(provenance);
         }
     }

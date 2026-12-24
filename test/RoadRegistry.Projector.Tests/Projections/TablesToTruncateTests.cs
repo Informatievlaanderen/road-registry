@@ -62,7 +62,9 @@ public class TablesToTruncateTests
 
         tables.Should().Contain("integration_road_v1.road_segment_latest_items")
             .And.OnlyContain(table => table.StartsWith("integration_road_v1."))
-            .And.Contain("integration_road_v1.migrated_object");
+            .And.Contain("integration_road_v1.migrated_object")
+            .And.Contain("integration_road_v1.road_segment_versions")
+            .And.Contain("integration_road_v1.road_segment_lane_attribute_versions");
     }
 
     [Fact]
@@ -76,6 +78,8 @@ public class TablesToTruncateTests
 
         tables.Should().Contain("integration_road_v2.road_segment_latest_items")
             .And.OnlyContain(table => table.StartsWith("integration_road_v2."))
-            .And.Contain("integration_road_v2.v1_created_on");
+            .And.Contain("integration_road_v2.v1_created_on")
+            .And.Contain("integration_road_v2.road_segment_versions")
+            .And.Contain("integration_road_v2.organization_versions");
     }
 }

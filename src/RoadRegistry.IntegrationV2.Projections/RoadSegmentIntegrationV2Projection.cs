@@ -27,7 +27,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
     public RoadSegmentIntegrationV2Projection()
     {
         When<IEvent<RoadSegmentWasAdded>>((context, e, ct) =>
-            Create(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
+            Create(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
             {
                 SetRoadSegment(segment, e.Data.Geometry, e.Data.Status, e.Data.GeometryDrawMethod, e.Data.StartNodeId, e.Data.EndNodeId);
                 SetAttributes(segment, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.SurfaceType, e.Data.StreetNameId,
@@ -39,7 +39,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         {
             var id = e.Data.RoadSegmentId.ToInt32();
             var createdOn = await context.FindV1CreatedOn(V1CreatedOnRecord.RoadSegment, id, ct);
-            await Create(context, id, e.Data.Provenance, segment =>
+            await Create(context, e, id, e.Data.Provenance, segment =>
             {
                 SetRoadSegment(segment, e.Data.Geometry, e.Data.Status, e.Data.GeometryDrawMethod, e.Data.StartNodeId, e.Data.EndNodeId);
                 SetAttributes(segment, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.SurfaceType, e.Data.StreetNameId,
@@ -49,7 +49,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         });
 
         When<IEvent<RoadSegmentWasMerged>>((context, e, ct) =>
-            Create(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
+            Create(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
             {
                 SetRoadSegment(segment, e.Data.Geometry, e.Data.Status, e.Data.GeometryDrawMethod, e.Data.StartNodeId, e.Data.EndNodeId);
                 SetAttributes(segment, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.SurfaceType, e.Data.StreetNameId,
@@ -58,7 +58,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
             }, ct));
 
         When<IEvent<OutlinedRoadSegmentWasAdded>>((context, e, ct) =>
-            Create(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
+            Create(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
             {
                 SetRoadSegment(segment, e.Data.Geometry, e.Data.Status, RoadSegmentGeometryDrawMethodV2.Ingeschetst, null, null);
                 SetAttributes(segment, e.Data.Morphology, e.Data.Category, e.Data.AccessRestriction, e.Data.SurfaceType, e.Data.StreetNameId,
@@ -68,7 +68,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
 
         // Carries only what changed.
         When<IEvent<RoadSegmentWasChanged>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
+            Change(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
             {
                 if (e.Data.Geometry is not null)
                 {
@@ -91,7 +91,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
                 return Task.CompletedTask;
             }
 
-            return Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
+            return Change(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
             {
                 SetGeometry(segment, modifications.Geometry);
                 SetNodes(segment, modifications.StartNodeId, modifications.EndNodeId);
@@ -101,59 +101,59 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         });
 
         // Every status change has an event of its own; what it does to the road segment follows from its shape.
-        When<IEvent<RoadSegmentWasRealizedFromPlanned>>((context, e, ct) => Connect(context, e.Data, ct));
-        When<IEvent<RoadSegmentWasRealizedFromOutOfUse>>((context, e, ct) => Connect(context, e.Data, ct));
-        When<IEvent<RoadSegmentWasCorrectedFromHistorizedToRealized>>((context, e, ct) => Connect(context, e.Data, ct));
+        When<IEvent<RoadSegmentWasRealizedFromPlanned>>((context, e, ct) => Connect(context, e, e.Data, ct));
+        When<IEvent<RoadSegmentWasRealizedFromOutOfUse>>((context, e, ct) => Connect(context, e, e.Data, ct));
+        When<IEvent<RoadSegmentWasCorrectedFromHistorizedToRealized>>((context, e, ct) => Connect(context, e, e.Data, ct));
 
-        When<IEvent<RoadSegmentWasCorrectedFromRealizedToPlanned>>((context, e, ct) => Disconnect(context, e.Data, ct));
-        When<IEvent<RoadSegmentWasTakenOutOfUseFromRealized>>((context, e, ct) => Disconnect(context, e.Data, ct));
-        When<IEvent<RoadSegmentWasHistorizedFromRealized>>((context, e, ct) => Disconnect(context, e.Data, ct));
+        When<IEvent<RoadSegmentWasCorrectedFromRealizedToPlanned>>((context, e, ct) => Disconnect(context, e, e.Data, ct));
+        When<IEvent<RoadSegmentWasTakenOutOfUseFromRealized>>((context, e, ct) => Disconnect(context, e, e.Data, ct));
+        When<IEvent<RoadSegmentWasHistorizedFromRealized>>((context, e, ct) => Disconnect(context, e, e.Data, ct));
 
-        When<IEvent<RoadSegmentWasHistorizedFromOutOfUse>>((context, e, ct) => ChangeStatus(context, e.Data, ct));
-        When<IEvent<RoadSegmentWasCorrectedFromNotRealizedToPlanned>>((context, e, ct) => ChangeStatus(context, e.Data, ct));
-        When<IEvent<RoadSegmentWasCorrectedFromHistorizedToOutOfUse>>((context, e, ct) => ChangeStatus(context, e.Data, ct));
-        When<IEvent<RoadSegmentWasNotRealizedFromPlanned>>((context, e, ct) => ChangeStatus(context, e.Data, ct));
-        When<IEvent<RoadSegmentWasHistorizedFromPlanned>>((context, e, ct) => ChangeStatus(context, e.Data, ct));
-        When<IEvent<RoadSegmentWasHistorizedFromNotRealized>>((context, e, ct) => ChangeStatus(context, e.Data, ct));
-        When<IEvent<RoadSegmentWasCorrectedFromHistorizedToPlanned>>((context, e, ct) => ChangeStatus(context, e.Data, ct));
+        When<IEvent<RoadSegmentWasHistorizedFromOutOfUse>>((context, e, ct) => ChangeStatus(context, e, e.Data, ct));
+        When<IEvent<RoadSegmentWasCorrectedFromNotRealizedToPlanned>>((context, e, ct) => ChangeStatus(context, e, e.Data, ct));
+        When<IEvent<RoadSegmentWasCorrectedFromHistorizedToOutOfUse>>((context, e, ct) => ChangeStatus(context, e, e.Data, ct));
+        When<IEvent<RoadSegmentWasNotRealizedFromPlanned>>((context, e, ct) => ChangeStatus(context, e, e.Data, ct));
+        When<IEvent<RoadSegmentWasHistorizedFromPlanned>>((context, e, ct) => ChangeStatus(context, e, e.Data, ct));
+        When<IEvent<RoadSegmentWasHistorizedFromNotRealized>>((context, e, ct) => ChangeStatus(context, e, e.Data, ct));
+        When<IEvent<RoadSegmentWasCorrectedFromHistorizedToPlanned>>((context, e, ct) => ChangeStatus(context, e, e.Data, ct));
 
         When<IEvent<RoadSegmentWasMeasured>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment => SetMethod(segment, RoadSegmentGeometryDrawMethodV2.Ingemeten), ct));
+            Change(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment => SetMethod(segment, RoadSegmentGeometryDrawMethodV2.Ingemeten), ct));
         When<IEvent<RoadSegmentWasCorrectedToOutlined>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment => SetMethod(segment, RoadSegmentGeometryDrawMethodV2.Ingeschetst), ct));
+            Change(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment => SetMethod(segment, RoadSegmentGeometryDrawMethodV2.Ingeschetst), ct));
 
         // Also reaches road segments that were removed before (GAWR-7784); those stay removed.
         When<IEvent<RoadSegmentStreetNameWasUnlinked>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment => SetStreetNames(segment, e.Data.StreetNameIdAttributeValues), ct));
+            Change(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment => SetStreetNames(segment, e.Data.StreetNameIdAttributeValues), ct));
         When<IEvent<RoadSegmentStreetNameWasRelinked>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment => SetStreetNames(segment, e.Data.StreetNameIdAttributeValues), ct));
+            Change(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment => SetStreetNames(segment, e.Data.StreetNameIdAttributeValues), ct));
 
         When<IEvent<RoadSegmentWasRemoved>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, Remove, ct));
+            Change(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, Remove, ct));
         // A road segment that was not ingewonnen before has no row here to flag.
         When<IEvent<RoadSegmentWasRemovedBecauseOfMigration>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, Remove, ct, allowMissing: true));
+            Change(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, Remove, ct, allowMissing: true));
 
         // Nothing to do: the RoadSegmentWasMigrated that follows the correction takes the removal back.
         When<IEvent<RoadSegmentRemovalWasCorrectedBecauseOfMigration>>((_, _, _) => Task.CompletedTask);
 
         // Retired is not removed: the road segment stays, gehistoreerd and without road nodes.
         When<IEvent<RoadSegmentWasRetiredBecauseOfMerger>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, Retire, ct));
+            Change(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, Retire, ct));
         When<IEvent<RoadSegmentWasRetiredBecauseOfSplit>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, Retire, ct));
+            Change(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, Retire, ct));
 
         When<IEvent<RoadSegmentWasAddedToEuropeanRoad>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
+            Change(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
                 segment.Attributes = segment.Attributes with { EuropeanRoadNumbers = With(segment.Attributes.EuropeanRoadNumbers, e.Data.Number.ToString()) }, ct));
         When<IEvent<RoadSegmentWasRemovedFromEuropeanRoad>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
+            Change(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
                 segment.Attributes = segment.Attributes with { EuropeanRoadNumbers = Without(segment.Attributes.EuropeanRoadNumbers, e.Data.Number.ToString()) }, ct));
         When<IEvent<RoadSegmentWasAddedToNationalRoad>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
+            Change(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
                 segment.Attributes = segment.Attributes with { NationalRoadNumbers = With(segment.Attributes.NationalRoadNumbers, e.Data.Number.ToString()) }, ct));
         When<IEvent<RoadSegmentWasRemovedFromNationalRoad>>((context, e, ct) =>
-            Change(context, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
+            Change(context, e, e.Data.RoadSegmentId.ToInt32(), e.Data.Provenance, segment =>
                 segment.Attributes = segment.Attributes with { NationalRoadNumbers = Without(segment.Attributes.NationalRoadNumbers, e.Data.Number.ToString()) }, ct));
     }
 
@@ -199,7 +199,7 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
 
     // For an event that carries the whole road segment. An upsert, because a replay from before the projection-state
     // position delivers a created event again. A road segment that is collected again is not removed anymore.
-    private async Task Create(IntegrationV2Context context, int id, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct, Instant? createdOn = null)
+    private async Task Create(IntegrationV2Context context, IEvent e, int id, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct, Instant? createdOn = null)
     {
         var segment = await Find(context, id, ct);
         if (segment is null)
@@ -212,10 +212,11 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
         segment.IsRemoved = false;
         write(segment);
         segment.SetVersion(provenance);
+        context.AddVersion(e, segment);
     }
 
     // See IntegrationV2ProjectionExtensions.Update for allowMissing.
-    private async Task Change(IntegrationV2Context context, int id, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct, bool allowMissing = false)
+    private async Task Change(IntegrationV2Context context, IEvent e, int id, ProvenanceData provenance, Action<RoadSegmentRecord> write, CancellationToken ct, bool allowMissing = false)
     {
         var segment = await Find(context, id, ct);
         if (segment is null)
@@ -230,12 +231,13 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
 
         write(segment);
         segment.SetVersion(provenance);
+        context.AddVersion(e, segment);
     }
 
     // Becomes part of the network: the event carries the road segment as it was realized.
-    private Task Connect(IntegrationV2Context context, IRoadSegmentWasConnectedEvent e, CancellationToken ct)
+    private Task Connect(IntegrationV2Context context, IEvent source, IRoadSegmentWasConnectedEvent e, CancellationToken ct)
     {
-        return Change(context, e.RoadSegmentId.ToInt32(), e.Provenance, segment =>
+        return Change(context, source, e.RoadSegmentId.ToInt32(), e.Provenance, segment =>
         {
             SetStatus(segment, RoadSegmentStatusChange.ForEvent(e).To);
             SetGeometry(segment, e.Geometry);
@@ -246,18 +248,18 @@ public class RoadSegmentIntegrationV2Projection : RunnerDbContextRoadNetworkChan
     }
 
     // Leaves the network, and with it its road nodes.
-    private Task Disconnect(IntegrationV2Context context, IRoadSegmentWasDisconnectedEvent e, CancellationToken ct)
+    private Task Disconnect(IntegrationV2Context context, IEvent source, IRoadSegmentWasDisconnectedEvent e, CancellationToken ct)
     {
-        return Change(context, e.RoadSegmentId.ToInt32(), e.Provenance, segment =>
+        return Change(context, source, e.RoadSegmentId.ToInt32(), e.Provenance, segment =>
         {
             SetStatus(segment, RoadSegmentStatusChange.ForEvent(e).To);
             SetNodes(segment, null, null);
         }, ct);
     }
 
-    private Task ChangeStatus(IntegrationV2Context context, IRoadSegmentUnconnectedStatusChangeEvent e, CancellationToken ct)
+    private Task ChangeStatus(IntegrationV2Context context, IEvent source, IRoadSegmentUnconnectedStatusChangeEvent e, CancellationToken ct)
     {
-        return Change(context, e.RoadSegmentId.ToInt32(), e.Provenance, segment => SetStatus(segment, RoadSegmentStatusChange.ForEvent(e).To), ct);
+        return Change(context, source, e.RoadSegmentId.ToInt32(), e.Provenance, segment => SetStatus(segment, RoadSegmentStatusChange.ForEvent(e).To), ct);
     }
 
     private static void Retire(RoadSegmentRecord segment)

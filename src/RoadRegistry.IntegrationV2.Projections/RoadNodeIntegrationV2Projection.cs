@@ -17,7 +17,7 @@ public class RoadNodeIntegrationV2Projection : RunnerDbContextRoadNetworkChanges
         When<IEvent<RoadNodeWasAdded>>((context, e, ct) =>
         {
             var id = e.Data.RoadNodeId.ToInt32();
-            return context.RoadNodes.Upsert(id, () => new RoadNodeRecord { Id = id }, e.Data.Provenance, record =>
+            return context.Upsert(e, id, () => new RoadNodeRecord { Id = id }, e.Data.Provenance, record =>
             {
                 record.Grensknoop = e.Data.Grensknoop;
                 record.SetGeometry(ToGeometry(e.Data.Geometry));
@@ -34,7 +34,7 @@ public class RoadNodeIntegrationV2Projection : RunnerDbContextRoadNetworkChanges
         {
             var id = e.Data.RoadNodeId.ToInt32();
             var createdOn = await context.FindV1CreatedOn(V1CreatedOnRecord.RoadNode, id, ct);
-            await context.RoadNodes.Upsert(id, () => new RoadNodeRecord { Id = id }, e.Data.Provenance, record =>
+            await context.Upsert(e, id, () => new RoadNodeRecord { Id = id }, e.Data.Provenance, record =>
             {
                 record.Grensknoop = e.Data.Grensknoop;
                 record.SetGeometry(ToGeometry(e.Data.Geometry));
@@ -42,10 +42,10 @@ public class RoadNodeIntegrationV2Projection : RunnerDbContextRoadNetworkChanges
         });
 
         When<IEvent<RoadNodeTypeWasChanged>>((context, e, ct) =>
-            context.RoadNodes.Update(e.Data.RoadNodeId.ToInt32(), e.Data.Provenance, record => SetType(record, e.Data.Type), ct));
+            context.Update<RoadNodeRecord>(e, e.Data.RoadNodeId.ToInt32(), e.Data.Provenance, record => SetType(record, e.Data.Type), ct));
 
         When<IEvent<RoadNodeWasChanged>>((context, e, ct) =>
-            context.RoadNodes.Update(e.Data.RoadNodeId.ToInt32(), e.Data.Provenance, record =>
+            context.Update<RoadNodeRecord>(e, e.Data.RoadNodeId.ToInt32(), e.Data.Provenance, record =>
             {
                 if (e.Data.Geometry is not null)
                 {
@@ -55,11 +55,11 @@ public class RoadNodeIntegrationV2Projection : RunnerDbContextRoadNetworkChanges
             }, ct));
 
         When<IEvent<RoadNodeWasRemoved>>((context, e, ct) =>
-            context.RoadNodes.MarkRemoved(e.Data.RoadNodeId.ToInt32(), e.Data.Provenance, ct));
+            context.MarkRemoved<RoadNodeRecord>(e, e.Data.RoadNodeId.ToInt32(), e.Data.Provenance, ct));
 
         // A road node that was not ingewonnen before has no row here to flag.
         When<IEvent<RoadNodeWasRemovedBecauseOfMigration>>((context, e, ct) =>
-            context.RoadNodes.MarkRemoved(e.Data.RoadNodeId.ToInt32(), e.Data.Provenance, ct, allowMissing: true));
+            context.MarkRemoved<RoadNodeRecord>(e, e.Data.RoadNodeId.ToInt32(), e.Data.Provenance, ct, allowMissing: true));
 
         // Nothing to do: the RoadNodeWasMigrated that follows the correction takes the removal back.
         When<IEvent<RoadNodeRemovalWasCorrectedBecauseOfMigration>>((_, _, _) => Task.CompletedTask);

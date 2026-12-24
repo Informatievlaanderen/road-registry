@@ -1,6 +1,7 @@
 namespace RoadRegistry.Projections.Tests.Projections.IntegrationV1;
 
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Be.Vlaanderen.Basisregisters.GrAr.Provenance;
 using FluentAssertions;
@@ -196,7 +197,101 @@ public class IntegrationV1ProjectionTests
         (await scenario.Query<RoadNodeRecord>()).Should().BeEmpty();
         (await scenario.Query<GradeSeparatedJunctionRecord>()).Should().BeEmpty();
         logger.Entries.Should().HaveCount(3).And.OnlyContain(x => x.Level == LogLevel.Error && x.Message.Contains("already ingewonnen"));
+        (await scenario.Query<RoadNodeVersionRecord>()).Select(x => x.Position).Should().BeEquivalentTo([1L, 3L]);
+        (await scenario.Query<GradeSeparatedJunctionVersionRecord>()).Select(x => x.Position).Should().BeEquivalentTo([2L, 4L]);
     }
+
+    // The position is the sequence number of the event, which the scenario counts from 1.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EveryEventOfARoadNodeAddsAVersionAndTheInwinningClosesItsHistory(bool sameBatch)
+    {
+        var scenario = Scenario();
+        object[] events =
+        [
+            ImportedNode(),
+            ModifiedNode(),
+            new RoadNodeWasMigrated { RoadNodeId = new RoadNodeId(1), Geometry = _testData.Segment1StartNodeAdded.Geometry, Grensknoop = false, Provenance = Later }
+        ];
+
+        if (sameBatch)
+        {
+            await scenario.GivenAsync(events);
+        }
+        else
+        {
+            foreach (var @event in events)
+            {
+                await scenario.GivenAsync(@event);
+            }
+        }
+
+        var versions = await scenario.Query<RoadNodeVersionRecord>(q => q.OrderBy(x => x.Position));
+        versions.Select(x => (x.Position, x.Id, x.Version, x.TypeId, x.IsMigrated, x.IsRemoved)).Should().Equal(
+            (1, 1, 1, RoadNodeType.EndNode.Translation.Identifier, false, false),
+            (2, 1, 2, RoadNodeType.FakeNode.Translation.Identifier, false, false),
+            (3, 1, 2, RoadNodeType.FakeNode.Translation.Identifier, true, false));
+
+        // The last one is the road node as V1 left it, at the moment it was ingewonnen.
+        versions[2].Geometry.Should().Be(versions[1].Geometry);
+        versions[2].Geometry.SRID.Should().Be(31370);
+        versions[2].CreatedOnTimestamp.Should().Be(versions[0].CreatedOnTimestamp);
+        versions[1].VersionTimestamp.Should().Be(Provenance.Timestamp.ToDateTimeOffset());
+        versions[2].VersionTimestamp.Should().Be(Later.Timestamp.ToDateTimeOffset());
+
+        (await scenario.Query<RoadNodeRecord>()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ARemovalAddsAVersionThatIsFlaggedAndWhatLeavesWithoutGoingToV2IsFlaggedBoth()
+    {
+        var scenario = Scenario();
+
+        await scenario.GivenAsync(
+            ImportedNode(),
+            new RoadNodeRemoved { RoadNodeId = 1, Provenance = Provenance },
+            new GradeSeparatedJunctionAdded { Id = 1, TemporaryId = 1, LowerRoadSegmentId = 10, UpperRoadSegmentId = 20, Type = GradeSeparatedJunctionType.Bridge, Geometry = null, Provenance = Provenance },
+            ModifiedJunction());
+        await scenario.GivenAsync(
+            new RoadNodeWasRemovedBecauseOfMigration { RoadNodeId = new RoadNodeId(1), Geometry = _testData.Segment1StartNodeAdded.Geometry, Provenance = Later },
+            new GradeSeparatedJunctionWasChangedToGradeJunction { GradeSeparatedJunctionId = new GradeSeparatedJunctionId(1), GradeJunctionId = new GradeJunctionId(1), Provenance = Later });
+
+        (await scenario.Query<RoadNodeVersionRecord>(q => q.OrderBy(x => x.Position)))
+            .Select(x => (x.Position, x.IsRemoved, x.IsMigrated))
+            .Should().Equal((1, false, false), (2, true, false), (5, true, true));
+
+        var junctions = await scenario.Query<GradeSeparatedJunctionVersionRecord>(q => q.OrderBy(x => x.Position));
+        junctions.Select(x => (x.Position, x.UpperRoadSegmentId, x.TypeId, x.IsRemoved, x.IsMigrated)).Should().Equal(
+            (3, 20, GradeSeparatedJunctionType.Bridge.Translation.Identifier, false, false),
+            (4, 30, GradeSeparatedJunctionType.Tunnel.Translation.Identifier, false, false),
+            (6, 30, GradeSeparatedJunctionType.Tunnel.Translation.Identifier, true, true));
+        junctions[2].VersionTimestamp.Should().Be(Later.Timestamp.ToDateTimeOffset());
+    }
+
+    // No row is changed, so there is nothing to keep a version of.
+    [Fact]
+    public async Task WhatIsSkippedAddsNoVersion()
+    {
+        var scenario = Scenario();
+
+        await scenario.GivenAsync(
+            new RoadNodeRemoved { RoadNodeId = 1, Provenance = Provenance },
+            new GradeSeparatedJunctionRemoved { Id = 1, Provenance = Provenance },
+            new RoadNodeWasMigrated { RoadNodeId = new RoadNodeId(1), Geometry = _testData.Segment1StartNodeAdded.Geometry, Grensknoop = false, Provenance = Provenance },
+            new GradeSeparatedJunctionWasRemovedBecauseOfMigration { GradeSeparatedJunctionId = new GradeSeparatedJunctionId(1), Provenance = Provenance });
+
+        (await scenario.Query<RoadNodeVersionRecord>()).Should().BeEmpty();
+        (await scenario.Query<GradeSeparatedJunctionVersionRecord>()).Should().BeEmpty();
+    }
+
+    private ProvenanceData Later => new(new Provenance(
+        _testData.Provenance.Timestamp.Plus(NodaTime.Duration.FromDays(1)),
+        _testData.Provenance.Application,
+        _testData.Provenance.Reason,
+        _testData.Provenance.Operator,
+        _testData.Provenance.Modification,
+        _testData.Provenance.Organisation));
 
     private RoadNodeModified ModifiedNode()
     {

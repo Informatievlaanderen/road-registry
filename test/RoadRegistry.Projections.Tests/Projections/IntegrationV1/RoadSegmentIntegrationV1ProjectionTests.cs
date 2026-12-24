@@ -294,6 +294,130 @@ public class RoadSegmentIntegrationV1ProjectionTests
         logger.Entries.Should().HaveCount(2).And.OnlyContain(x => x.Level == LogLevel.Error && x.Message.Contains("already ingewonnen"));
     }
 
+    // The position is the sequence number of the event, which the scenario counts from 1. The fourth event changes
+    // nothing, so it has no version.
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task EveryEventAddsAVersionWithWhatIsOnTheRoadSegmentAndTheInwinningClosesItsHistory(bool prefetchBatches, bool sameBatch)
+    {
+        var scenario = Scenario(prefetchBatches);
+
+        await Given(scenario, sameBatch,
+            Imported(),
+            new RoadSegmentRemovedFromNumberedRoad { RoadSegmentId = 1, AttributeId = 61, Number = "A0001231", RoadSegmentVersion = 2, Provenance = Provenance },
+            new RoadSegmentAddedToEuropeanRoad { RoadSegmentId = 1, AttributeId = 42, TemporaryAttributeId = 1, Number = "E19", RoadSegmentVersion = 3, Provenance = Provenance },
+            new OutlinedRoadSegmentRemoved { RoadSegmentId = 1, Provenance = Provenance },
+            Migrated());
+
+        var versions = await LoadVersions(scenario);
+        versions.Select(x => (x.Position, x.Id, x.Version, x.IsMigrated, x.IsRemoved)).Should().Equal(
+            (1, 1, 1, false, false),
+            (2, 1, 2, false, false),
+            (3, 1, 3, false, false),
+            (5, 1, 3, true, false));
+
+        var imported = versions[0];
+        imported.StatusId.Should().Be(RoadSegmentStatus.InUse.Translation.Identifier);
+        imported.MaintainerId.Should().Be("44021");
+        imported.Geometry.SRID.Should().Be(31370);
+        imported.CreatedOnTimestamp.Should().Be(new DateTimeOffset(RecordedOn));
+        imported.VersionTimestamp.Should().Be(new DateTimeOffset(Origin.Since));
+        var lane = imported.Lanes.Should().ContainSingle().Subject;
+        (lane.Position, lane.Id, lane.RoadSegmentId, lane.Count).Should().Be((1, 11, 1, 2));
+        imported.Surfaces.Should().ContainSingle();
+        imported.Widths.Should().ContainSingle().Which.Width.Should().Be(5);
+        imported.EuropeanRoads.Select(x => x.Number).Should().Equal("E40");
+        imported.NationalRoads.Select(x => x.Number).Should().Equal("N1");
+        imported.NumberedRoads.Should().ContainSingle().Which.IsRemoved.Should().BeFalse();
+
+        // What an event takes off the road segment is in the version of that event, as removed, and in none after it.
+        versions[1].NumberedRoads.Should().ContainSingle().Which.IsRemoved.Should().BeTrue();
+        versions[2].NumberedRoads.Should().BeEmpty();
+        versions[2].EuropeanRoads.Select(x => x.Number).Should().BeEquivalentTo("E40", "E19");
+
+        // The last one is the road segment as V1 left it, at the moment it was ingewonnen.
+        var migrated = versions[3];
+        migrated.Lanes.Should().ContainSingle().Which.Position.Should().Be(5);
+        migrated.EuropeanRoads.Should().HaveCount(2);
+        migrated.NumberedRoads.Should().BeEmpty();
+        migrated.StatusId.Should().Be(imported.StatusId);
+        migrated.CreatedOnTimestamp.Should().Be(imported.CreatedOnTimestamp);
+        migrated.VersionTimestamp.Should().Be(Provenance.Timestamp.ToDateTimeOffset());
+
+        await AssertNothingIsLeft(scenario);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenRemovedInV1AndThenByTheInwinning_ThenBothAddAVersion(bool sameBatch)
+    {
+        var scenario = Scenario();
+
+        await Given(scenario, sameBatch,
+            Imported(),
+            new RoadSegmentRemoved { RoadSegmentId = 1, GeometryDrawMethod = RoadSegmentGeometryDrawMethod.Measured, Provenance = Provenance },
+            new RoadSegmentWasRemovedBecauseOfMigration
+            {
+                RoadSegmentId = new RoadSegmentId(1),
+                Geometry = _testData.Segment1Added.Geometry,
+                StartNodeId = new RoadNodeId(1),
+                EndNodeId = new RoadNodeId(2),
+                Provenance = Provenance
+            });
+
+        var versions = await LoadVersions(scenario);
+        versions.Select(x => (x.Position, x.IsMigrated, x.IsRemoved)).Should().Equal((1, false, false), (2, false, true), (3, true, true));
+        versions[1].Lanes.Should().ContainSingle().Which.IsRemoved.Should().BeTrue();
+        versions[1].EuropeanRoads.Should().ContainSingle().Which.IsRemoved.Should().BeTrue();
+        versions[2].Lanes.Should().BeEmpty();
+        versions[2].EuropeanRoads.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task WhenLeavingWithoutGoingToV2_ThenTheLastVersionIsFlaggedRemovedToo()
+    {
+        var scenario = Scenario();
+
+        await scenario.GivenAsync(Imported());
+        await scenario.GivenAsync(new RoadSegmentWasRemoved { RoadSegmentId = new RoadSegmentId(1), Provenance = Provenance });
+
+        var versions = await LoadVersions(scenario);
+        versions.Select(x => (x.Position, x.IsMigrated, x.IsRemoved)).Should().Equal((1, false, false), (2, true, true));
+        versions[1].Lanes.Should().ContainSingle().Which.IsRemoved.Should().BeFalse();
+    }
+
+    // No row is changed, so there is nothing to keep a version of.
+    [Fact]
+    public async Task WhatIsSkippedAddsNoVersion()
+    {
+        var logger = new CapturingLogger<RoadSegmentIntegrationV1ProjectionTests>();
+        var scenario = new IntegrationV1ProjectionScenario(new RoadSegmentIntegrationV1Projection { Logger = logger });
+
+        await scenario.GivenAsync(
+            new RoadSegmentRemoved { RoadSegmentId = 1, GeometryDrawMethod = RoadSegmentGeometryDrawMethod.Measured, Provenance = Provenance },
+            Migrated());
+        (await scenario.Query<RoadSegmentVersionRecord>()).Should().BeEmpty();
+
+        await scenario.GivenAsync(Imported(), Migrated(), StreetNamesChanged());
+        (await scenario.Query<RoadSegmentVersionRecord>()).Select(x => x.Position).Should().BeEquivalentTo([3L, 4L]);
+    }
+
+    private static async Task<System.Collections.Generic.List<RoadSegmentVersionRecord>> LoadVersions(IntegrationV1ProjectionScenario scenario)
+    {
+        return await scenario.Query<RoadSegmentVersionRecord>(q => q
+            .Include(x => x.Lanes)
+            .Include(x => x.Surfaces)
+            .Include(x => x.Widths)
+            .Include(x => x.EuropeanRoads)
+            .Include(x => x.NationalRoads)
+            .Include(x => x.NumberedRoads)
+            .OrderBy(x => x.Position));
+    }
+
     private RoadSegmentStreetNamesChanged StreetNamesChanged()
     {
         return new RoadSegmentStreetNamesChanged

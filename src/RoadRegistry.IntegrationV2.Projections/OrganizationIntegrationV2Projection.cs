@@ -14,14 +14,14 @@ public class OrganizationIntegrationV2Projection : RunnerDbContextRoadNetworkCha
         When<IEvent<OrganizationWasImported>>((context, e, ct) =>
         {
             var code = e.Data.OrganizationId.ToString();
-            return context.Organizations.Upsert(code, () => new OrganizationRecord { Code = code }, e.Data.Provenance,
+            return context.Upsert(e, code, () => new OrganizationRecord { Code = code }, e.Data.Provenance,
                 record => record.Name = e.Data.Name, ct);
         });
 
         When<IEvent<OrganizationWasCreated>>((context, e, ct) =>
         {
             var code = e.Data.OrganizationId.ToString();
-            return context.Organizations.Upsert(code, () => new OrganizationRecord { Code = code }, e.Data.Provenance, record =>
+            return context.Upsert(e, code, () => new OrganizationRecord { Code = code }, e.Data.Provenance, record =>
             {
                 record.Name = e.Data.Name;
                 record.OvoCode = e.Data.OvoCode;
@@ -30,7 +30,7 @@ public class OrganizationIntegrationV2Projection : RunnerDbContextRoadNetworkCha
         });
 
         When<IEvent<OrganizationWasChanged>>((context, e, ct) =>
-            context.Organizations.Update(e.Data.OrganizationId.ToString(), e.Data.Provenance, record =>
+            context.Update<OrganizationRecord>(e, e.Data.OrganizationId.ToString(), e.Data.Provenance, record =>
             {
                 record.Name = e.Data.Name ?? record.Name;
                 record.OvoCode = e.Data.OvoCode ?? record.OvoCode;
@@ -39,6 +39,6 @@ public class OrganizationIntegrationV2Projection : RunnerDbContextRoadNetworkCha
             }, ct));
 
         When<IEvent<OrganizationWasRemoved>>((context, e, ct) =>
-            context.Organizations.MarkRemoved(e.Data.OrganizationId.ToString(), e.Data.Provenance, ct));
+            context.MarkRemoved<OrganizationRecord>(e, e.Data.OrganizationId.ToString(), e.Data.Provenance, ct));
     }
 }

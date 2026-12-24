@@ -110,6 +110,76 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                     b.ToTable("grade_junction_latest_items", "integration_road_v2");
                 });
 
+            modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.GradeJunctionVersionRecord", b =>
+                {
+                    b.Property<long>("Position")
+                        .HasColumnType("bigint")
+                        .HasColumnName("position");
+
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CreatedOnAsString")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_on_as_string");
+
+                    b.Property<DateTimeOffset>("CreatedOnTimestamp")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_on_timestamp");
+
+                    b.Property<Geometry>("Geometry")
+                        .IsRequired()
+                        .HasColumnType("geometry(Geometry,3812)")
+                        .HasColumnName("geometry");
+
+                    b.Property<bool>("IsRemoved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_removed");
+
+                    b.Property<string>("OrganizationId")
+                        .HasColumnType("text")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("RoadSegmentId1")
+                        .HasColumnType("integer")
+                        .HasColumnName("road_segment_id_1");
+
+                    b.Property<int>("RoadSegmentId2")
+                        .HasColumnType("integer")
+                        .HasColumnName("road_segment_id_2");
+
+                    b.Property<string>("VersionAsString")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("version_as_string");
+
+                    b.Property<DateTimeOffset>("VersionTimestamp")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("version_timestamp");
+
+                    b.HasKey("Position", "Id");
+
+                    b.HasIndex("Geometry");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Geometry"), "GIST");
+
+                    b.HasIndex("Id");
+
+                    b.HasIndex("IsRemoved");
+
+                    b.HasIndex("RoadSegmentId1");
+
+                    b.HasIndex("RoadSegmentId2");
+
+                    b.HasIndex("VersionTimestamp");
+
+                    b.ToTable("grade_junction_versions", "integration_road_v2");
+                });
+
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.GradeSeparatedJunctionRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -184,6 +254,86 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                     b.ToTable("grade_separated_junction_latest_items", "integration_road_v2");
                 });
 
+            modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.GradeSeparatedJunctionVersionRecord", b =>
+                {
+                    b.Property<long>("Position")
+                        .HasColumnType("bigint")
+                        .HasColumnName("position");
+
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CreatedOnAsString")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_on_as_string");
+
+                    b.Property<DateTimeOffset>("CreatedOnTimestamp")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_on_timestamp");
+
+                    b.Property<Geometry>("Geometry")
+                        .HasColumnType("geometry(Geometry,3812)")
+                        .HasColumnName("geometry");
+
+                    b.Property<bool>("IsRemoved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_removed");
+
+                    b.Property<int>("LowerRoadSegmentId")
+                        .HasColumnType("integer")
+                        .HasColumnName("lower_road_segment_id");
+
+                    b.Property<string>("OrganizationId")
+                        .HasColumnType("text")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("TypeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("type_id");
+
+                    b.Property<string>("TypeLabel")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("type_label");
+
+                    b.Property<int>("UpperRoadSegmentId")
+                        .HasColumnType("integer")
+                        .HasColumnName("upper_road_segment_id");
+
+                    b.Property<string>("VersionAsString")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("version_as_string");
+
+                    b.Property<DateTimeOffset>("VersionTimestamp")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("version_timestamp");
+
+                    b.HasKey("Position", "Id");
+
+                    b.HasIndex("Geometry");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Geometry"), "GIST");
+
+                    b.HasIndex("Id");
+
+                    b.HasIndex("IsRemoved");
+
+                    b.HasIndex("LowerRoadSegmentId");
+
+                    b.HasIndex("TypeId");
+
+                    b.HasIndex("UpperRoadSegmentId");
+
+                    b.HasIndex("VersionTimestamp");
+
+                    b.ToTable("grade_separated_junction_versions", "integration_road_v2");
+                });
+
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.OrganizationRecord", b =>
                 {
                     b.Property<string>("Code")
@@ -247,6 +397,77 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                     b.HasIndex("VersionTimestamp");
 
                     b.ToTable("organization_latest_items", "integration_road_v2");
+                });
+
+            modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.OrganizationVersionRecord", b =>
+                {
+                    b.Property<long>("Position")
+                        .HasColumnType("bigint")
+                        .HasColumnName("position");
+
+                    b.Property<string>("Code")
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<string>("CreatedOnAsString")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_on_as_string");
+
+                    b.Property<DateTimeOffset>("CreatedOnTimestamp")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_on_timestamp");
+
+                    b.Property<bool>("IsMaintainer")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_maintainer");
+
+                    b.Property<bool>("IsRemoved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_removed");
+
+                    b.Property<string>("KboNumber")
+                        .HasColumnType("text")
+                        .HasColumnName("kbo_number");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("OrganizationId")
+                        .HasColumnType("text")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("OvoCode")
+                        .HasColumnType("text")
+                        .HasColumnName("ovo_code");
+
+                    b.Property<string>("VersionAsString")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("version_as_string");
+
+                    b.Property<DateTimeOffset>("VersionTimestamp")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("version_timestamp");
+
+                    b.HasKey("Position", "Code");
+
+                    b.HasIndex("Code");
+
+                    b.HasIndex("IsMaintainer");
+
+                    b.HasIndex("IsRemoved");
+
+                    b.HasIndex("OvoCode");
+
+                    b.HasIndex("VersionTimestamp");
+
+                    b.ToTable("organization_versions", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.RoadNodeRecord", b =>
@@ -329,6 +550,94 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                     b.HasIndex("VersionTimestamp");
 
                     b.ToTable("road_node_latest_items", "integration_road_v2");
+                });
+
+            modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.RoadNodeVersionRecord", b =>
+                {
+                    b.Property<long>("Position")
+                        .HasColumnType("bigint")
+                        .HasColumnName("position");
+
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<double>("BoundingBoxMaximumX")
+                        .HasColumnType("double precision")
+                        .HasColumnName("bounding_box_maximum_x");
+
+                    b.Property<double>("BoundingBoxMaximumY")
+                        .HasColumnType("double precision")
+                        .HasColumnName("bounding_box_maximum_y");
+
+                    b.Property<double>("BoundingBoxMinimumX")
+                        .HasColumnType("double precision")
+                        .HasColumnName("bounding_box_minimum_x");
+
+                    b.Property<double>("BoundingBoxMinimumY")
+                        .HasColumnType("double precision")
+                        .HasColumnName("bounding_box_minimum_y");
+
+                    b.Property<string>("CreatedOnAsString")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_on_as_string");
+
+                    b.Property<DateTimeOffset>("CreatedOnTimestamp")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_on_timestamp");
+
+                    b.Property<Geometry>("Geometry")
+                        .IsRequired()
+                        .HasColumnType("geometry(Geometry,3812)")
+                        .HasColumnName("geometry");
+
+                    b.Property<bool>("Grensknoop")
+                        .HasColumnType("boolean")
+                        .HasColumnName("grensknoop");
+
+                    b.Property<bool>("IsRemoved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_removed");
+
+                    b.Property<string>("OrganizationId")
+                        .HasColumnType("text")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int?>("TypeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("type_id");
+
+                    b.Property<string>("TypeLabel")
+                        .HasColumnType("text")
+                        .HasColumnName("type_label");
+
+                    b.Property<string>("VersionAsString")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("version_as_string");
+
+                    b.Property<DateTimeOffset>("VersionTimestamp")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("version_timestamp");
+
+                    b.HasKey("Position", "Id");
+
+                    b.HasIndex("Geometry");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Geometry"), "GIST");
+
+                    b.HasIndex("Id");
+
+                    b.HasIndex("IsRemoved");
+
+                    b.HasIndex("TypeId");
+
+                    b.HasIndex("VersionTimestamp");
+
+                    b.ToTable("road_node_versions", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.RoadSegmentRecord", b =>
@@ -425,6 +734,108 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                     b.HasIndex("VersionTimestamp");
 
                     b.ToTable("road_segment_latest_items", "integration_road_v2");
+                });
+
+            modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.RoadSegmentVersionRecord", b =>
+                {
+                    b.Property<long>("Position")
+                        .HasColumnType("bigint")
+                        .HasColumnName("position");
+
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Attributes")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("attributes");
+
+                    b.Property<double>("BoundingBoxMaximumX")
+                        .HasColumnType("double precision")
+                        .HasColumnName("bounding_box_maximum_x");
+
+                    b.Property<double>("BoundingBoxMaximumY")
+                        .HasColumnType("double precision")
+                        .HasColumnName("bounding_box_maximum_y");
+
+                    b.Property<double>("BoundingBoxMinimumX")
+                        .HasColumnType("double precision")
+                        .HasColumnName("bounding_box_minimum_x");
+
+                    b.Property<double>("BoundingBoxMinimumY")
+                        .HasColumnType("double precision")
+                        .HasColumnName("bounding_box_minimum_y");
+
+                    b.Property<string>("CreatedOnAsString")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_on_as_string");
+
+                    b.Property<DateTimeOffset>("CreatedOnTimestamp")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_on_timestamp");
+
+                    b.Property<int?>("EndNodeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("end_node_id");
+
+                    b.Property<Geometry>("Geometry")
+                        .IsRequired()
+                        .HasColumnType("geometry(Geometry,3812)")
+                        .HasColumnName("geometry");
+
+                    b.Property<bool>("IsRemoved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_removed");
+
+                    b.Property<string>("OrganizationId")
+                        .HasColumnType("text")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int?>("StartNodeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("start_node_id");
+
+                    b.Property<int>("StatusId")
+                        .HasColumnType("integer")
+                        .HasColumnName("status_id");
+
+                    b.Property<string>("StatusLabel")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status_label");
+
+                    b.Property<string>("VersionAsString")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("version_as_string");
+
+                    b.Property<DateTimeOffset>("VersionTimestamp")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("version_timestamp");
+
+                    b.HasKey("Position", "Id");
+
+                    b.HasIndex("EndNodeId");
+
+                    b.HasIndex("Geometry");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Geometry"), "GIST");
+
+                    b.HasIndex("Id");
+
+                    b.HasIndex("IsRemoved");
+
+                    b.HasIndex("StartNodeId");
+
+                    b.HasIndex("StatusId");
+
+                    b.HasIndex("VersionTimestamp");
+
+                    b.ToTable("road_segment_versions", "integration_road_v2");
                 });
 
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.V1CreatedOnRecord", b =>

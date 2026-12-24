@@ -57,6 +57,13 @@ public class RoadNetworkChangesIntegrationV1ProjectionTests : IClassFixture<Data
                 segment.Geometry.SRID.Should().Be(31370);
                 segment.Lanes.Should().ContainSingle();
 
+                // The history of what is gone stays, closed by a version that says so.
+                var versions = await context.RoadSegmentVersions.Include(x => x.Lanes).OrderBy(x => x.Position).ToListAsync();
+                versions.Select(x => (x.Id, x.IsMigrated, x.IsRemoved)).Should().BeEquivalentTo([(1, false, false), (2, false, false), (2, true, true)]);
+                versions.Select(x => x.Position).Should().OnlyHaveUniqueItems();
+                versions.Should().OnlyContain(x => x.Lanes.Count == 1 && x.Lanes[0].Position == x.Position && x.Geometry.SRID == 31370);
+                versions.Last().IsMigrated.Should().BeTrue();
+
                 (await context.ProjectionStates.SingleAsync()).Position.Should().BeGreaterThan(0);
             });
     }

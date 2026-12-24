@@ -72,6 +72,13 @@ public class RoadNetworkChangesIntegrationV2ProjectionTests : IClassFixture<Data
                     .ToListAsync();
                 linkedToStreetName.Should().Contain(1);
 
+                // One version per event, each with the attributes the road segment had then.
+                (await context.RoadNodeVersions.CountAsync()).Should().Be(2);
+                var versions = await context.RoadSegmentVersions.OrderBy(x => x.Position).ToListAsync();
+                versions.Select(x => (x.Id, x.IsRemoved)).Should().BeEquivalentTo([(1, false), (1, false), (2, false), (2, true)]);
+                versions.Select(x => x.Position).Should().OnlyHaveUniqueItems();
+                versions.Should().OnlyContain(x => x.Attributes.StreetNameId.Count > 0 && x.Geometry.SRID == 3812);
+
                 (await context.ProjectionStates.SingleAsync()).Position.Should().BeGreaterThan(0);
             });
     }

@@ -43,6 +43,13 @@ public class IntegrationV2Context : RunnerDbContext<IntegrationV2Context>, ISche
     public DbSet<GradeSeparatedJunctionRecord> GradeSeparatedJunctions { get; set; }
     public DbSet<V1CreatedOnRecord> V1CreatedOn { get; set; }
 
+    // One row per event of an object.
+    public DbSet<OrganizationVersionRecord> OrganizationVersions { get; set; }
+    public DbSet<RoadNodeVersionRecord> RoadNodeVersions { get; set; }
+    public DbSet<RoadSegmentVersionRecord> RoadSegmentVersions { get; set; }
+    public DbSet<GradeJunctionVersionRecord> GradeJunctionVersions { get; set; }
+    public DbSet<GradeSeparatedJunctionVersionRecord> GradeSeparatedJunctionVersions { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
