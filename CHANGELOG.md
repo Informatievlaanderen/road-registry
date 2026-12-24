@@ -1,3 +1,10 @@
+# [5.47.0](https://github.com/informatievlaanderen/road-registry/compare/v5.46.0...v5.47.0) (2026-12-24)
+
+
+### Features
+
+* **integration:** add version tables to the Marten integration projections GAWR-7915 ([d77db5c](https://github.com/informatievlaanderen/road-registry/commit/d77db5c8a5d463a5794df6fdcfb427ab2712cb23))
+
 # [5.46.0](https://github.com/informatievlaanderen/road-registry/compare/v5.45.0...v5.46.0) (2026-12-24)
 
 
