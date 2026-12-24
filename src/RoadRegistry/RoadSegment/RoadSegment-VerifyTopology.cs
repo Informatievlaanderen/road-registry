@@ -73,7 +73,7 @@ public partial class RoadSegment
         }
 
         var lineString = segment.Geometry.Value.GetSingleLineString();
-        var positionAlongLine = FindPositionAlongLine(lineString, position, tolerances);
+        var positionAlongLine = RoadSegmentGeometryHelper.FindPositionAlongLine(lineString, position, tolerances);
         if (positionAlongLine is null)
         {
             return (false, false, false);
@@ -99,26 +99,4 @@ public partial class RoadSegment
             .Any(x => x.Value);
     }
 
-    private static double? FindPositionAlongLine(LineString lineString, Point point, VerificationContextTolerances tolerances)
-    {
-        var coordinates = lineString.Coordinates;
-        var cumulativeLength = 0.0;
-
-        for (var i = 0; i < coordinates.Length - 1; i++)
-        {
-            var segmentStart = new Point(coordinates[i]);
-            var segment = new LineString([coordinates[i], coordinates[i + 1]]);
-
-            if (point.IsWithinDistance(segment, tolerances.GeometryTolerance))
-            {
-                // Point is on this segment, calculate exact position
-                var distanceAlongSegment = segmentStart.Distance(point);
-                return cumulativeLength + distanceAlongSegment;
-            }
-
-            cumulativeLength += segment.Length;
-        }
-
-        return null;
-    }
 }

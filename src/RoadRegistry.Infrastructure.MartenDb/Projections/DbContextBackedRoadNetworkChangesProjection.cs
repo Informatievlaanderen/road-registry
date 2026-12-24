@@ -100,6 +100,7 @@ public abstract class DbContextBackedRoadNetworkChangesProjection<TDbContext> : 
 
         var position = projectionState.Position;
         var eventsProcessed = 0;
+        var appliedEvents = new List<JasperFx.Events.IEvent>();
 
         var handlerDuration = Stopwatch.StartNew();
 
@@ -150,7 +151,19 @@ public abstract class DbContextBackedRoadNetworkChangesProjection<TDbContext> : 
                     await projection.Project(context, [evt], cancellationToken).ConfigureAwait(false);
                 }
 
+                appliedEvents.Add(evt);
                 eventsProcessed++;
+            }
+        }
+
+        // What is derived from the batch as a whole, once every handler has had its say. Charged to the handlers: it is
+        // part of working out what the batch writes.
+        if (appliedEvents.Count > 0)
+        {
+            foreach (var projection in _projections.OfType<IBatchCompletingRoadNetworkChangesProjection<TDbContext>>())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await projection.CompleteBatchAsync(context, appliedEvents, cancellationToken).ConfigureAwait(false);
             }
         }
         handlerDuration.Stop();

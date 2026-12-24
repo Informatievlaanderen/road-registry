@@ -109,21 +109,6 @@ public partial class RoadNode
     {
         var mergedGeometry = RoadSegmentGeometryHelper.MergeGeometries(segment1, segment2, RoadNodeId, context);
 
-        if (mergedGeometry.GetSingleLineString().SelfOverlaps())
-        {
-            return true;
-        }
-
-        if (RoadSegmentGeometryHelper.GetSameStartEndNodeInvalidGeometrySection(mergedGeometry, context.Tolerances) is not null)
-        {
-            return true;
-        }
-
-        if (RoadSegmentGeometryHelper.GetSelfIntersectingInvalidGeometrySection(mergedGeometry, context.Tolerances) is not null)
-        {
-            return true;
-        }
-
         // Only the roads that are actually there. A gehistoreerd road segment is out of the road network but not
         // removed from it, so it is still in the spatial index with the geometry it had - and a merge leaves one
         // behind lying exactly along the road it was merged into. Counted as a road to be crossed, it says the two
@@ -136,16 +121,9 @@ public partial class RoadNode
         var candidateSegments = roadSegmentGridSpatialIndex.Query(mergedGeometry.EnvelopeInternal)
             .Where(x => !x.IsRemoved && x.Status == RoadSegmentStatusV2.Gerealiseerd)
             .Where(x => x.RoadSegmentId != segment1.RoadSegmentId && x.RoadSegmentId != segment2.RoadSegmentId)
-            .ToArray();
-        foreach (var otherSegment in candidateSegments)
-        {
-            if (RoadSegmentGeometryHelper.GetFirstMultipleIntersectionsInvalidGeometrySection(mergedGeometry, otherSegment.Geometry.Value, context.Tolerances) is not null)
-            {
-                return true;
-            }
-        }
+            .Select(x => x.Geometry.Value);
 
-        return false;
+        return RoadSegmentGeometryHelper.MergedGeometryNeedsRoadNode(mergedGeometry, candidateSegments, context.Tolerances);
     }
 
     private void ChangeTypeTo(RoadNodeTypeV2 type, Provenance provenance)

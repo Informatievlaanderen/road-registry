@@ -80,6 +80,8 @@ public class TablesToTruncateTests
             .And.OnlyContain(table => table.StartsWith("integration_road_v2."))
             .And.Contain("integration_road_v2.v1_created_on")
             .And.Contain("integration_road_v2.road_segment_versions")
-            .And.Contain("integration_road_v2.organization_versions");
+            .And.Contain("integration_road_v2.organization_versions")
+            .And.Contain("integration_road_v2.unjustified_validation_road_nodes")
+            .And.Contain("integration_road_v2.unjustified_grade_junctions");
     }
 }

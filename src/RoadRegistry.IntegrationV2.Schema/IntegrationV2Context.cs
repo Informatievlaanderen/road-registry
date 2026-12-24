@@ -50,6 +50,10 @@ public class IntegrationV2Context : RunnerDbContext<IntegrationV2Context>, ISche
     public DbSet<GradeJunctionVersionRecord> GradeJunctionVersions { get; set; }
     public DbSet<GradeSeparatedJunctionVersionRecord> GradeSeparatedJunctionVersions { get; set; }
 
+    // Derived from the tables above, at the end of every batch.
+    public DbSet<UnjustifiedValidationRoadNodeRecord> UnjustifiedValidationRoadNodes { get; set; }
+    public DbSet<UnjustifiedGradeJunctionRecord> UnjustifiedGradeJunctions { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
