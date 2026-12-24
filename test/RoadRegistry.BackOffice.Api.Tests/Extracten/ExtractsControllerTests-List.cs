@@ -96,4 +96,33 @@ public partial class ExtractsControllerTests
         responseObject.Items.Single().UploadStatus
             .Should().Be(RoadRegistry.BackOffice.Api.Infrastructure.Extensions.ExtractUploadStatusExtensions.AcceptedPendingProcessing);
     }
+
+    [Fact]
+    public async Task WhenTheExtractIsApprovedAndOpen_ThenItIsListedAsAcceptedPendingProcessingForTheUploader()
+    {
+        // Arrange
+        Mediator
+            .Setup(x => x.Send(new ExtractListRequest(TestOrgCode, 0, 100), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ExtractListResponse
+            {
+                Items =
+                [
+                    new ExtractListItem
+                    {
+                        UploadStatus = nameof(RoadRegistry.Extracts.Schema.ExtractUploadStatus.AutomaticValidationFailed),
+                        Approved = true,
+                        Closed = false
+                    }
+                ]
+            });
+
+        // Act
+        var result = await Controller.ListExtracten(eigenExtracten: true, page: 0);
+
+        // Assert
+        var responseObject = Assert.IsType<ExtractsListResponse>(Assert.IsType<OkObjectResult>(result).Value);
+
+        responseObject.Items.Single().UploadStatus
+            .Should().Be(RoadRegistry.BackOffice.Api.Infrastructure.Extensions.ExtractUploadStatusExtensions.AcceptedPendingProcessing);
+    }
 }

@@ -76,6 +76,7 @@ public class ExtractListRequestHandler : EndpointRequestHandler<ExtractListReque
                     DownloadStatus = record.Download.Status.ToString(),
                     UploadStatus = record.Upload?.Status.ToString(),
                     Closed = record.Download.Closed,
+                    Approved = record.Download.Approved,
                 })
                 .ToList(),
             MoreDataAvailable = records.Count > request.PageSize

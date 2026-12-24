@@ -16,4 +16,5 @@ public sealed record ExtractListItem
     public string DownloadStatus { get; init; }
     public string? UploadStatus { get; init; }
     public bool Closed { get; init; }
+    public bool? Approved { get; init; }
 }

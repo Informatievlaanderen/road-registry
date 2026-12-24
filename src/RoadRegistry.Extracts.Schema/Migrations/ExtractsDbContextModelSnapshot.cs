@@ -76,6 +76,9 @@ namespace RoadRegistry.Extracts.Schema.Migrations
                     b.Property<Guid>("DownloadId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool?>("Approved")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("Closed")
                         .HasColumnType("bit");
 

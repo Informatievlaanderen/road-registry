@@ -71,10 +71,11 @@ public partial class ExtractenController
                 DownloadStatus = response.DownloadStatus,
                 GedownloadOp = response.DownloadedOn,
                 // The detail screen shows the same status as the list, so it answers the same way.
-                UploadStatus = response.UploadStatus.AsSeenBy(HttpContext),
+                UploadStatus = response.UploadStatus.AsSeenBy(response.Approved, response.Closed, HttpContext),
                 UploadId = response.UploadId,
                 TicketId = response.TicketId,
                 Gesloten = response.Closed,
+                Goedgekeurd = response.Approved,
                 Kwaliteitsrapporten = kwaliteitsrapporten
             });
         }
@@ -111,6 +112,7 @@ public record ExtractDetailsResponseBody
     public string? UploadId { get; init; }
     public string? TicketId { get; init; }
     public bool Gesloten { get; init; }
+    public bool? Goedgekeurd { get; init; }
     public IReadOnlyCollection<Kwaliteitsrapport> Kwaliteitsrapporten { get; init; }
 }
 

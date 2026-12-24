@@ -310,9 +310,83 @@ public class DataValidationPollingServiceTests : WhenDataValidationTestBase
         _mediatorMock.Verify(x => x.Send(It.IsAny<MigrateRoadNetworkSqsRequest>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Fact]
+    public async Task WhenApproved_ThenTheExtractIsApproved()
+    {
+        // Arrange
+        var migrateRoadNetworkSqsRequest = await AddDelivery();
+        PollDeliveryReturns(ValidationResult.Approved);
+
+        // Act
+        await RunAsync();
+
+        // Assert
+        ExtractApproved(migrateRoadNetworkSqsRequest).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task WhenApprovedAfterARejection_ThenTheExtractIsApproved()
+    {
+        // Arrange
+        var migrateRoadNetworkSqsRequest = await AddDelivery(
+            uploadStatus: ExtractUploadStatus.ManualValidationFailed,
+            rejectedOn: DateTimeOffset.UtcNow.AddHours(-1));
+        PollDeliveryReturns(ValidationResult.Approved);
+
+        // Act
+        await RunAsync();
+
+        // Assert
+        ExtractApproved(migrateRoadNetworkSqsRequest).Should().BeTrue();
+    }
+
+    // A rejection is not an approval, and it is not a disapproval of the extract either: the extract is left as it was.
+    [Theory]
+    [InlineData(ValidationResult.Rejected)]
+    [InlineData(ValidationResult.AutomaticallyRejected)]
+    public async Task WhenRejected_ThenTheExtractIsNotApproved(string validationResult)
+    {
+        // Arrange
+        var migrateRoadNetworkSqsRequest = await AddDelivery();
+        PollDeliveryReturns(validationResult);
+
+        // Act
+        await RunAsync();
+
+        // Assert
+        ExtractApproved(migrateRoadNetworkSqsRequest).Should().BeNull();
+    }
+
+    // An extract that was approved stays approved: a later upload for it that fails the manual validation does not
+    // take the approval back.
+    [Theory]
+    [InlineData(ValidationResult.Rejected)]
+    [InlineData(ValidationResult.AutomaticallyRejected)]
+    public async Task WhenRejectedForAnExtractThatWasApprovedBefore_ThenTheExtractStaysApproved(string validationResult)
+    {
+        // Arrange
+        var migrateRoadNetworkSqsRequest = await AddDelivery(extractApproved: true);
+        PollDeliveryReturns(validationResult);
+
+        // Act
+        await RunAsync();
+
+        // Assert
+        var upload = ExtractsDbContext.ExtractUploads.Single(x => x.UploadId == migrateRoadNetworkSqsRequest.UploadId.ToGuid());
+        upload.Status.Should().Be(ExtractUploadStatus.ManualValidationFailed);
+
+        ExtractApproved(migrateRoadNetworkSqsRequest).Should().BeTrue();
+    }
+
+    private bool? ExtractApproved(MigrateRoadNetworkSqsRequest migrateRoadNetworkSqsRequest)
+    {
+        return ExtractsDbContext.ExtractDownloads.Single(x => x.DownloadId == migrateRoadNetworkSqsRequest.DownloadId.ToGuid()).Approved;
+    }
+
     private async Task<MigrateRoadNetworkSqsRequest> AddDelivery(
         ExtractUploadStatus uploadStatus = ExtractUploadStatus.AutomaticValidationSucceeded,
-        DateTimeOffset? rejectedOn = null)
+        DateTimeOffset? rejectedOn = null,
+        bool? extractApproved = null)
     {
         var migrateRoadNetworkSqsRequest = ObjectProvider.Create<MigrateRoadNetworkSqsRequest>();
 
@@ -322,7 +396,8 @@ public class DataValidationPollingServiceTests : WhenDataValidationTestBase
             ExtractRequestId = ObjectProvider.Create<string>(),
             Contour = Polygon.Empty,
             RequestedOn = DateTimeOffset.Now,
-            LatestUploadId = migrateRoadNetworkSqsRequest.UploadId.ToGuid()
+            LatestUploadId = migrateRoadNetworkSqsRequest.UploadId.ToGuid(),
+            Approved = extractApproved
         });
         ExtractsDbContext.ExtractUploads.Add(new ExtractUpload
         {
