@@ -331,6 +331,43 @@ public class RoadSegmentIntegrationV2ProjectionTests
         (await Load(scenario)).IsRemoved.Should().BeFalse();
     }
 
+    // The position is the sequence number of the event, which the scenario counts from 1. The first event finds no road
+    // segment to flag, so it has no version.
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task EveryEventAddsAVersionOfTheRoadSegmentAsItLeftIt(bool prefetchBatches, bool sameBatch)
+    {
+        var scenario = Scenario(prefetchBatches);
+        var id = new RoadSegmentId(1);
+        var european = _testData.Segment1Added.EuropeanRoadNumbers.Single();
+
+        await Given(scenario, sameBatch,
+            RemovedBecauseOfMigration(),
+            Migrated(),
+            new RoadSegmentWasRemovedFromEuropeanRoad { RoadSegmentId = id, Number = european, Provenance = LaterProvenance },
+            new RoadSegmentWasRemoved { RoadSegmentId = id, Provenance = LaterProvenance });
+
+        var versions = await scenario.Query<RoadSegmentVersionRecord>(q => q.OrderBy(x => x.Position));
+        versions.Select(x => (x.Position, x.Id, x.IsRemoved)).Should().Equal((2, 1, false), (3, 1, false), (4, 1, true));
+
+        var migrated = versions[0];
+        migrated.StatusId.Should().Be(_testData.Segment1Added.Status.Translation.Identifier);
+        migrated.Geometry.SRID.Should().Be(3812);
+        migrated.BoundingBoxMaximumX.Should().Be(migrated.Geometry.EnvelopeInternal.MaxX);
+        migrated.Attributes.EuropeanRoadNumbers.Should().Equal(european.ToString());
+        migrated.Attributes.StreetNameId.Should().NotBeEmpty();
+        migrated.VersionTimestamp.Should().Be(Provenance.Timestamp.ToDateTimeOffset());
+
+        // A version keeps what the road segment had then, whatever happens to it afterwards.
+        versions[1].Attributes.EuropeanRoadNumbers.Should().BeEmpty();
+        versions[1].VersionTimestamp.Should().Be(LaterProvenance.Timestamp.ToDateTimeOffset());
+        versions[2].Attributes.ToJson().Should().Be((await Load(scenario)).Attributes.ToJson());
+        versions.Should().OnlyContain(x => x.CreatedOnTimestamp == migrated.CreatedOnTimestamp);
+    }
+
     private RoadSegmentWasRemovedBecauseOfMigration RemovedBecauseOfMigration()
     {
         return new RoadSegmentWasRemovedBecauseOfMigration

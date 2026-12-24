@@ -23,6 +23,19 @@ public abstract class BoundedIntegrationRecord : IntegrationRecord
         BoundingBoxMinimumX = envelope.MinX;
         BoundingBoxMinimumY = envelope.MinY;
     }
+
+    protected override void CopyTo(IntegrationRecord target)
+    {
+        base.CopyTo(target);
+
+        // The geometry is shared, not copied: a change replaces it, it is never changed in place.
+        var bounded = (BoundedIntegrationRecord)target;
+        bounded.Geometry = Geometry;
+        bounded.BoundingBoxMaximumX = BoundingBoxMaximumX;
+        bounded.BoundingBoxMaximumY = BoundingBoxMaximumY;
+        bounded.BoundingBoxMinimumX = BoundingBoxMinimumX;
+        bounded.BoundingBoxMinimumY = BoundingBoxMinimumY;
+    }
 }
 
 public static class BoundedIntegrationRecordConfiguration

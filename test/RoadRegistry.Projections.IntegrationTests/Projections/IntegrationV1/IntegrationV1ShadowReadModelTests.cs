@@ -99,6 +99,11 @@ public class IntegrationV1ShadowReadModelTests : IClassFixture<DatabaseFixture>
             segment.Geometry.SRID.Should().Be(31370);
             segment.Lanes.Should().ContainSingle();
 
+            // The versions are promoted with the rest, the road segment before what hangs under it.
+            var version = (await context.RoadSegmentVersions.Include(x => x.Lanes).ToListAsync()).Should().ContainSingle().Subject;
+            version.Id.Should().Be(segment.Id);
+            version.Lanes.Should().ContainSingle().Which.Position.Should().Be(version.Position);
+
             (await context.MigratedObjects.CountAsync()).Should().Be(0, "what the live read model held is replaced");
 
             var state = (await context.ProjectionStates.ToListAsync()).Should().ContainSingle().Subject;

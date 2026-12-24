@@ -1,6 +1,7 @@
 namespace RoadRegistry.Projections.Tests.Projections.IntegrationV2;
 
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using AutoFixture;
 using Be.Vlaanderen.Basisregisters.GrAr.Provenance;
@@ -147,6 +148,73 @@ public class IntegrationV2ProjectionTests
             Provenance = Provenance
         });
         (await scenario.Find<RoadNodeRecord>(1))!.IsRemoved.Should().BeFalse();
+    }
+
+    // The position is the sequence number of the event, which the scenario counts from 1.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EveryEventAddsAVersionOfTheRowAsItLeftIt(bool sameBatch)
+    {
+        var scenario = Scenario();
+        var organizationId = new OrganizationId("44021");
+        var nodeId = new RoadNodeId(1);
+        var junctionId = new GradeSeparatedJunctionId(1);
+        var gradeJunction = _testData.Fixture.Create<GradeJunctionWasAdded>();
+        object[] events =
+        [
+            new OrganizationWasCreated { OrganizationId = organizationId, Name = "Gent", OvoCode = "OVO002067", KboNumber = null, Provenance = Provenance },
+            new OrganizationWasChanged { OrganizationId = organizationId, IsMaintainer = true, Provenance = Provenance },
+            new RoadNodeWasMigrated { RoadNodeId = nodeId, Geometry = _testData.Segment1StartNodeAdded.Geometry, Grensknoop = true, Provenance = Provenance },
+            new RoadNodeTypeWasChanged { RoadNodeId = nodeId, Type = RoadNodeTypeV2.Validatieknoop, Provenance = Provenance },
+            new RoadNodeWasRemoved { RoadNodeId = nodeId, Provenance = Provenance },
+            gradeJunction,
+            new GradeJunctionWasChanged { GradeJunctionId = gradeJunction.GradeJunctionId, RoadSegmentId2 = new RoadSegmentId(999), Provenance = Provenance },
+            new GradeSeparatedJunctionWasMigrated
+            {
+                GradeSeparatedJunctionId = junctionId,
+                LowerRoadSegmentId = new RoadSegmentId(11),
+                UpperRoadSegmentId = new RoadSegmentId(21),
+                Type = GradeSeparatedJunctionTypeV2.ByIdentifier[1],
+                Provenance = Provenance
+            },
+            new GradeSeparatedJunctionGeometryWasChanged { GradeSeparatedJunctionId = junctionId, Geometry = gradeJunction.Geometry, Provenance = Provenance },
+            // Nothing here to flag, so no version either.
+            new RoadNodeWasRemovedBecauseOfMigration { RoadNodeId = new RoadNodeId(2), Geometry = _testData.Segment1StartNodeAdded.Geometry, Provenance = Provenance }
+        ];
+
+        if (sameBatch)
+        {
+            await scenario.GivenAsync(events);
+        }
+        else
+        {
+            foreach (var @event in events)
+            {
+                await scenario.GivenAsync(@event);
+            }
+        }
+
+        (await scenario.Query<OrganizationVersionRecord>(q => q.OrderBy(x => x.Position)))
+            .Select(x => (x.Position, x.Code, x.Name, x.OvoCode, x.IsMaintainer))
+            .Should().Equal((1, "44021", "Gent", "OVO002067", false), (2, "44021", "Gent", "OVO002067", true));
+
+        var nodes = await scenario.Query<RoadNodeVersionRecord>(q => q.OrderBy(x => x.Position));
+        nodes.Select(x => (x.Position, x.Id, x.TypeId, x.Grensknoop, x.IsRemoved)).Should().Equal(
+            (3, 1, null, true, false),
+            (4, 1, RoadNodeTypeV2.Validatieknoop.Translation.Identifier, true, false),
+            (5, 1, RoadNodeTypeV2.Validatieknoop.Translation.Identifier, true, true));
+        nodes.Should().OnlyContain(x => x.Geometry.SRID == 3812 && x.BoundingBoxMaximumX == x.Geometry.EnvelopeInternal.MaxX);
+
+        (await scenario.Query<GradeJunctionVersionRecord>(q => q.OrderBy(x => x.Position)))
+            .Select(x => (x.Position, x.Id, x.RoadSegmentId2, x.Geometry.SRID))
+            .Should().Equal(
+                (6, gradeJunction.GradeJunctionId.ToInt32(), gradeJunction.RoadSegmentId2.ToInt32(), 3812),
+                (7, gradeJunction.GradeJunctionId.ToInt32(), 999, 3812));
+
+        (await scenario.Query<GradeSeparatedJunctionVersionRecord>(q => q.OrderBy(x => x.Position)))
+            .Select(x => (x.Position, x.Id, x.LowerRoadSegmentId, x.UpperRoadSegmentId, x.TypeId, HasGeometry: x.Geometry is not null))
+            .Should().Equal((8, 1, 11, 21, 1, false), (9, 1, 11, 21, 1, true));
     }
 
     [Fact]

@@ -37,6 +37,24 @@ public abstract class IntegrationRecord
         OrganizationId = organizationId;
     }
 
+    // For the copy a version table keeps of a row: everything the row has, written to a row of the other table.
+    public T CopyInto<T>(T target)
+        where T : IntegrationRecord
+    {
+        CopyTo(target);
+        return target;
+    }
+
+    protected virtual void CopyTo(IntegrationRecord target)
+    {
+        target.IsRemoved = IsRemoved;
+        target.OrganizationId = OrganizationId;
+        target.VersionAsString = VersionAsString;
+        target.VersionTimestamp = VersionTimestamp;
+        target.CreatedOnAsString = CreatedOnAsString;
+        target.CreatedOnTimestamp = CreatedOnTimestamp;
+    }
+
     private static string ToBelgianString(Instant timestamp)
     {
         return new Rfc3339SerializableDateTimeOffset(timestamp.ToBelgianDateTimeOffset()).ToString();
