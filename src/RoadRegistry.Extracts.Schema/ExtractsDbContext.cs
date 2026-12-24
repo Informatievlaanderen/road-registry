@@ -325,6 +325,14 @@ public class ExtractsDbContext : RunnerDbContext<ExtractsDbContext>
         }, cancellationToken);
     }
 
+    public async Task ExtractApprovedAsync(DownloadId downloadId, CancellationToken cancellationToken)
+    {
+        var extractDownload = await ExtractDownloads.SingleAsync(x => x.DownloadId == downloadId.ToGuid(), cancellationToken);
+        extractDownload.Approved = true;
+
+        await SaveChangesAsync(cancellationToken);
+    }
+
     public async Task ProcessingFailedAsync(UploadId uploadId, CancellationToken cancellationToken)
     {
         await UpdateExtractUpload(uploadId, record =>

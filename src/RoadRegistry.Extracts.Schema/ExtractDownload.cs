@@ -21,6 +21,10 @@ public class ExtractDownload
 
     public bool Closed { get; set; }
     public DateTimeOffset? ClosedOn { get; set; }
+
+    // Set once Datavalidatie approved a delivery for this extract, and never taken back: an upload that follows the
+    // approval, whatever becomes of it, does not undo it.
+    public bool? Approved { get; set; }
     public Guid? TicketId { get; set; }
 
     public void Close()
@@ -62,6 +66,7 @@ public class ExtractDownloadConfiguration : IEntityTypeConfiguration<ExtractDown
         b.Property(p => p.TicketId).IsRequired(false);
         b.Property(p => p.Closed).IsRequired();
         b.Property(p => p.ClosedOn).IsRequired(false);
+        b.Property(p => p.Approved).IsRequired(false);
         b.Property(p => p.ZipArchiveWriterVersion).IsRequired().HasDefaultValue(WellKnownZipArchiveWriterVersions.DomainV1_2);
 
         b.HasIndex(x => x.ExtractRequestId);

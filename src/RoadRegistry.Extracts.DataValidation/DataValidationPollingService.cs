@@ -157,6 +157,10 @@ public class DataValidationPollingService : IScheduledJob
                             }), cancellationToken);
                         }
 
+                        // Kept on the extract and never taken back: from here on the uploader has nothing left to do, whatever
+                        // happens to this upload or to one that follows it.
+                        await _extractsDbContext.ExtractApprovedAsync(sqsRequest.DownloadId, cancellationToken);
+
                         await _mediator.Send(sqsRequest, cancellationToken);
 
                         queueItem.Completed = true;

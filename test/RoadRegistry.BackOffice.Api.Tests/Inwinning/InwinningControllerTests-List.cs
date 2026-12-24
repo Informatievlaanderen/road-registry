@@ -194,6 +194,82 @@ public partial class InwinningControllerTests
         responseObject.Items.Single().UploadStatus.Should().Be(nameof(ExtractUploadStatus.ProcessingFailed));
     }
 
+    // Once Datavalidatie approved a delivery for the extract, the uploader has nothing left to do for it until it is
+    // closed - whatever became of the upload that is the latest one now.
+    [Theory]
+    [InlineData(nameof(ExtractUploadStatus.Processing))]
+    [InlineData(nameof(ExtractUploadStatus.AutomaticValidationFailed))]
+    [InlineData(nameof(ExtractUploadStatus.AutomaticValidationSucceeded))]
+    [InlineData(nameof(ExtractUploadStatus.ManualValidationFailed))]
+    [InlineData(nameof(ExtractUploadStatus.ProcessingFailed))]
+    public async Task WhenTheExtractIsApprovedAndOpen_ThenTheUploaderSeesItAsAcceptedPendingProcessing(string uploadStatus)
+    {
+        // Arrange
+        Mediator
+            .Setup(x => x.Send(new InwinningExtractListRequest(TestOrgCode), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ExtractListResponse
+            {
+                Items = [new ExtractListItem { UploadStatus = uploadStatus, Approved = true, Closed = false }]
+            });
+
+        // Act
+        var result = await Controller.ListInwinningExtracten();
+
+        // Assert
+        var responseObject = Assert.IsType<InwinningExtractsListResponse>(Assert.IsType<OkObjectResult>(result).Value);
+
+        responseObject.Items.Single().UploadStatus.Should().Be(ExtractUploadStatusExtensions.AcceptedPendingProcessing);
+        responseObject.Items.Single().Goedgekeurd.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(nameof(ExtractUploadStatus.Accepted))]
+    [InlineData(nameof(ExtractUploadStatus.AutomaticValidationFailed))]
+    public async Task WhenTheExtractIsApprovedAndClosed_ThenTheUploaderSeesTheStatusAsItIs(string uploadStatus)
+    {
+        // Arrange
+        Mediator
+            .Setup(x => x.Send(new InwinningExtractListRequest(TestOrgCode), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ExtractListResponse
+            {
+                Items = [new ExtractListItem { UploadStatus = uploadStatus, Approved = true, Closed = true }]
+            });
+
+        // Act
+        var result = await Controller.ListInwinningExtracten();
+
+        // Assert
+        var responseObject = Assert.IsType<InwinningExtractsListResponse>(Assert.IsType<OkObjectResult>(result).Value);
+
+        responseObject.Items.Single().UploadStatus.Should().Be(uploadStatus);
+    }
+
+    [Theory]
+    [InlineData(nameof(ExtractUploadStatus.AutomaticValidationFailed))]
+    [InlineData(nameof(ExtractUploadStatus.ProcessingFailed))]
+    public async Task WhenTheExtractIsApprovedAndOpen_ThenDigitaalVlaanderenSeesTheStatusAsItIs(string uploadStatus)
+    {
+        // Arrange
+        var controller = BuildController(
+            new Claim("vo_orgcode", OrganizationOvoCode.DigitaalVlaanderen),
+            new Claim(RoadRegistryClaim.ClaimType, RoadRegistryClaim.ConvertRoleToClaimValue(RoadRegistryRoles.Admin)));
+
+        Mediator
+            .Setup(x => x.Send(new InwinningExtractListRequest(null), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ExtractListResponse
+            {
+                Items = [new ExtractListItem { UploadStatus = uploadStatus, Approved = true, Closed = false }]
+            });
+
+        // Act
+        var result = await controller.ListInwinningExtracten();
+
+        // Assert
+        var responseObject = Assert.IsType<InwinningExtractsListResponse>(Assert.IsType<OkObjectResult>(result).Value);
+
+        responseObject.Items.Single().UploadStatus.Should().Be(uploadStatus);
+    }
+
     // Every other status reads the same to everyone.
     [Theory]
     [InlineData(nameof(ExtractUploadStatus.AutomaticValidationFailed))]

@@ -69,6 +69,7 @@ public class InwinningExtractListRequestHandler : EndpointRequestHandler<Inwinni
                     DownloadStatus = record.Download.Status.ToString(),
                     UploadStatus = record.Upload?.Status.ToString(),
                     Closed = record.Download.Closed,
+                    Approved = record.Download.Approved,
                 })
                 .ToList()
         };
