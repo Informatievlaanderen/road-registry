@@ -71,6 +71,7 @@ public class ExtractDetailsRequestHandler : EndpointRequestHandler<ExtractDetail
             DownloadedOn = record.Download.DownloadedOn,
             UploadStatus = record.Upload?.Status.ToString(),
             Closed = record.Download.Closed,
+            Approved = record.Download.Approved,
             QualityReports = record.QualityReports
                 .OrderByDescending(x => x.UploadedOn)
                 .ToArray()

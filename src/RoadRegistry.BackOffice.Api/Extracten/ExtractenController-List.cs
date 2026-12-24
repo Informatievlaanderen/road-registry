@@ -57,8 +57,9 @@ public partial class ExtractenController
                     Informatief = x.IsInformative,
                     DownloadStatus = x.DownloadStatus,
                     // The same answer the detail screen gives, so a list and the extract it opens never disagree.
-                    UploadStatus = x.UploadStatus.AsSeenBy(ApiContext.HttpContextAccessor.HttpContext),
-                    Gesloten = x.Closed
+                    UploadStatus = x.UploadStatus.AsSeenBy(x.Approved, x.Closed, ApiContext.HttpContextAccessor.HttpContext),
+                    Gesloten = x.Closed,
+                    Goedgekeurd = x.Approved
                 })
                 .ToList(),
             DataBeschikbaar = response.MoreDataAvailable
@@ -81,4 +82,5 @@ public sealed record ExtractListItem
     public string DownloadStatus { get; init; }
     public string? UploadStatus { get; init; }
     public bool Gesloten { get; init; }
+    public bool? Goedgekeurd { get; init; }
 }

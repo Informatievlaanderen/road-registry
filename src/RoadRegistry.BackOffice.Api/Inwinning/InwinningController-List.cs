@@ -49,8 +49,9 @@ public partial class InwinningController
                     AangevraagdOp = x.RequestedOn,
                     Informatief = x.IsInformative,
                     DownloadStatus = x.DownloadStatus,
-                    UploadStatus = x.UploadStatus.AsSeenBy(httpContext),
-                    Gesloten = x.Closed
+                    UploadStatus = x.UploadStatus.AsSeenBy(x.Approved, x.Closed, httpContext),
+                    Gesloten = x.Closed,
+                    Goedgekeurd = x.Approved
                 })
                 .ToList()
         });
@@ -71,4 +72,5 @@ public sealed record InwinningExtractListItem
     public string DownloadStatus { get; init; }
     public string? UploadStatus { get; init; }
     public bool Gesloten { get; init; }
+    public bool? Goedgekeurd { get; init; }
 }
