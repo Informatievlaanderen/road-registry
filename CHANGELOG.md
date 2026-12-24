@@ -1,3 +1,10 @@
+## [5.39.15](https://github.com/informatievlaanderen/road-registry/compare/v5.39.14...v5.39.15) (2026-12-24)
+
+
+### Bug Fixes
+
+* **inwinning:** keep an approved extract approved for the uploader until it is closed GAWR-7941 ([3268d8c](https://github.com/informatievlaanderen/road-registry/commit/3268d8c9b6e75a84249a21ca58d18e413bda21da))
+
 ## [5.39.14](https://github.com/informatievlaanderen/road-registry/compare/v5.39.13...v5.39.14) (2026-12-23)
 
 
