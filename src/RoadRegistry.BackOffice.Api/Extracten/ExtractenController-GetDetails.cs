@@ -80,7 +80,8 @@ public partial class ExtractenController
                 TicketId = ticketId,
                 Gesloten = response.Closed,
                 Goedgekeurd = response.Approved,
-                Kwaliteitsrapporten = kwaliteitsrapporten
+                Kwaliteitsrapporten = kwaliteitsrapporten,
+                HeeftUploadMetGeslaagdeAutomatischeControles = response.HasUploadThatPassedAutomaticValidation
             });
         }
         catch (ExtractRequestNotFoundException)
@@ -118,6 +119,7 @@ public record ExtractDetailsResponseBody
     public bool Gesloten { get; init; }
     public bool? Goedgekeurd { get; init; }
     public IReadOnlyCollection<Kwaliteitsrapport> Kwaliteitsrapporten { get; init; }
+    public bool HeeftUploadMetGeslaagdeAutomatischeControles { get; init; }
 }
 
 public record Kwaliteitsrapport

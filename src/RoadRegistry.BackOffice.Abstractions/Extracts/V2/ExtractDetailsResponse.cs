@@ -19,6 +19,10 @@ public sealed record ExtractDetailsResponse : EndpointResponse
     public bool Closed { get; init; }
     public bool? Approved { get; init; }
     public IReadOnlyCollection<QualityReport> QualityReports { get; init; } = [];
+
+    // Whether any upload for this download ever got through the automatic checks, whatever became of it afterwards.
+    // The latest upload does not say: a new upload after a manual rejection starts over at Processing.
+    public bool HasUploadThatPassedAutomaticValidation { get; init; }
 }
 
 public class QualityReport
