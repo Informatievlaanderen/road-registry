@@ -90,6 +90,7 @@ public abstract class IntegrationProjectionScenario<TContext>
             }
         }
 
+        var appliedEvents = new List<IEvent>();
         foreach (var @event in events)
         {
             if (@event.Sequence <= position)
@@ -102,7 +103,17 @@ public abstract class IntegrationProjectionScenario<TContext>
                 await projection.Project(context, [@event], CancellationToken.None);
             }
 
+            appliedEvents.Add(@event);
             newPosition = Math.Max(newPosition, @event.Sequence);
+        }
+
+        // Mirrors the driver: what is derived from the batch as a whole runs after the handlers and before the save.
+        if (appliedEvents.Count > 0)
+        {
+            foreach (var projection in _projections.OfType<IBatchCompletingRoadNetworkChangesProjection<TContext>>())
+            {
+                await projection.CompleteBatchAsync(context, appliedEvents, CancellationToken.None);
+            }
         }
 
         if (newPosition == position)

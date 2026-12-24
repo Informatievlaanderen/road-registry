@@ -838,6 +838,60 @@ namespace RoadRegistry.IntegrationV2.Schema.Migrations
                     b.ToTable("road_segment_versions", "integration_road_v2");
                 });
 
+            modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.UnjustifiedGradeJunctionRecord", b =>
+                {
+                    b.Property<int>("GradeJunctionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("grade_junction_id");
+
+                    b.Property<DateTimeOffset>("DetectedOnTimestamp")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("detected_on_timestamp");
+
+                    b.Property<int>("RoadSegmentId1")
+                        .HasColumnType("integer")
+                        .HasColumnName("road_segment_id_1");
+
+                    b.Property<int>("RoadSegmentId2")
+                        .HasColumnType("integer")
+                        .HasColumnName("road_segment_id_2");
+
+                    b.HasKey("GradeJunctionId");
+
+                    b.HasIndex("RoadSegmentId1");
+
+                    b.HasIndex("RoadSegmentId2");
+
+                    b.ToTable("unjustified_grade_junctions", "integration_road_v2");
+                });
+
+            modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.UnjustifiedValidationRoadNodeRecord", b =>
+                {
+                    b.Property<int>("RoadNodeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("road_node_id");
+
+                    b.Property<DateTimeOffset>("DetectedOnTimestamp")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("detected_on_timestamp");
+
+                    b.Property<int>("RoadSegmentId1")
+                        .HasColumnType("integer")
+                        .HasColumnName("road_segment_id_1");
+
+                    b.Property<int>("RoadSegmentId2")
+                        .HasColumnType("integer")
+                        .HasColumnName("road_segment_id_2");
+
+                    b.HasKey("RoadNodeId");
+
+                    b.HasIndex("RoadSegmentId1");
+
+                    b.HasIndex("RoadSegmentId2");
+
+                    b.ToTable("unjustified_validation_road_nodes", "integration_road_v2");
+                });
+
             modelBuilder.Entity("RoadRegistry.IntegrationV2.Schema.Records.V1CreatedOnRecord", b =>
                 {
                     b.Property<string>("ObjectType")

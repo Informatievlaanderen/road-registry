@@ -15,7 +15,8 @@ public class RoadNetworkChangesIntegrationV2Projection : DbContextBackedRoadNetw
                 new RoadNodeIntegrationV2Projection(),
                 new RoadSegmentIntegrationV2Projection(),
                 new GradeJunctionIntegrationV2Projection(),
-                new GradeSeparatedJunctionIntegrationV2Projection()
+                new GradeSeparatedJunctionIntegrationV2Projection(),
+                new UnjustifiedObjectsIntegrationV2Projection()
             ], loggerFactory,
             batchSize: batchSize,
             catchUpOptions: catchUpOptions)

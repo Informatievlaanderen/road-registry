@@ -114,16 +114,86 @@ public static class RoadSegmentGeometryHelper
         var endNodeCoordinate = context.RoadNetwork.RoadNodes[endNodeId].Geometry.Value.Coordinate;
         var commonNodeCoordinate = context.RoadNetwork.RoadNodes[commonNodeId].Geometry.Value.Coordinate;
 
+        return MergeGeometries(
+            segment1HasIdealDirection ? geometry1Coordinates : geometry1Coordinates.Reverse().ToArray(),
+            segment2HasIdealDirection ? geometry2Coordinates : geometry2Coordinates.Reverse().ToArray(),
+            startNodeCoordinate,
+            commonNodeCoordinate,
+            endNodeCoordinate,
+            segment1.Geometry.SRID);
+    }
+
+    // The one road two road segments make when the road node between them goes: the first one run towards that node, the
+    // second one away from it, with the three road nodes as the points they start, meet and end in.
+    public static MultiLineString MergeGeometries(
+        IReadOnlyList<Coordinate> towardsCommonNode,
+        IReadOnlyList<Coordinate> awayFromCommonNode,
+        Coordinate startNodeCoordinate,
+        Coordinate commonNodeCoordinate,
+        Coordinate endNodeCoordinate,
+        int srid)
+    {
         var coordinates = Enumerable.Empty<Coordinate>()
             .Concat([startNodeCoordinate])
-            .Concat((segment1HasIdealDirection ? geometry1Coordinates : geometry1Coordinates.Reverse()).ExcludeFirstAndLast())
+            .Concat(towardsCommonNode.ExcludeFirstAndLast())
             .Concat([commonNodeCoordinate])
-            .Concat((segment2HasIdealDirection ? geometry2Coordinates : geometry2Coordinates.Reverse()).ExcludeFirstAndLast())
+            .Concat(awayFromCommonNode.ExcludeFirstAndLast())
             .Concat([endNodeCoordinate])
             .ToArray();
 
         return new MultiLineString([new LineString(coordinates)])
-            .WithSrid(segment1.Geometry.SRID);
+            .WithSrid(srid);
+    }
+
+    // Whether two road segments can only be told apart by the road node between them: merged, the road would overlap or
+    // cross itself, start and end in the same road node, or cross one of the other roads more than once. The other roads
+    // are for the caller to choose.
+    public static bool MergedGeometryNeedsRoadNode(
+        MultiLineString mergedGeometry,
+        IEnumerable<MultiLineString> otherGeometries,
+        VerificationContextTolerances tolerances)
+    {
+        if (mergedGeometry.GetSingleLineString().SelfOverlaps())
+        {
+            return true;
+        }
+
+        if (GetSameStartEndNodeInvalidGeometrySection(mergedGeometry, tolerances) is not null)
+        {
+            return true;
+        }
+
+        if (GetSelfIntersectingInvalidGeometrySection(mergedGeometry, tolerances) is not null)
+        {
+            return true;
+        }
+
+        return otherGeometries.Any(otherGeometry =>
+            GetFirstMultipleIntersectionsInvalidGeometrySection(mergedGeometry, otherGeometry, tolerances) is not null);
+    }
+
+    // How far along the line a point lies, null when it is not on the line.
+    public static double? FindPositionAlongLine(LineString lineString, Point point, VerificationContextTolerances tolerances)
+    {
+        var coordinates = lineString.Coordinates;
+        var cumulativeLength = 0.0;
+
+        for (var i = 0; i < coordinates.Length - 1; i++)
+        {
+            var segmentStart = new Point(coordinates[i]);
+            var segment = new LineString([coordinates[i], coordinates[i + 1]]);
+
+            if (point.IsWithinDistance(segment, tolerances.GeometryTolerance))
+            {
+                // Point is on this segment, calculate exact position
+                var distanceAlongSegment = segmentStart.Distance(point);
+                return cumulativeLength + distanceAlongSegment;
+            }
+
+            cumulativeLength += segment.Length;
+        }
+
+        return null;
     }
 
     public static InvalidGeometrySection? GetSelfIntersectingInvalidGeometrySection(
