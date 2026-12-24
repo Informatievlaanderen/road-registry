@@ -98,6 +98,7 @@ export namespace RoadRegistry {
     gesloten: boolean;
     ticketId: string;
     kwaliteitsrapporten: Kwaliteitsrapport[];
+    heeftUploadMetGeslaagdeAutomatischeControles: boolean;
   }
   export interface Kwaliteitsrapport {
     geuploadOp: string;

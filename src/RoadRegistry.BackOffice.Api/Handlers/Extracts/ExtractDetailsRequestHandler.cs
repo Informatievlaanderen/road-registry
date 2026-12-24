@@ -54,6 +54,16 @@ public class ExtractDetailsRequestHandler : EndpointRequestHandler<ExtractDetail
             throw new ExtractRequestNotFoundException(request.DownloadId);
         }
 
+        // Read from the history and not from the uploads themselves: an upload that got through the automatic checks
+        // moves on to another status, and the next upload for the same download starts over.
+        var hasUploadThatPassedAutomaticValidation = await (
+            from extractUpload in _extractsDbContext.ExtractUploads
+            join statusHistory in _extractsDbContext.ExtractUploadStatusHistory on extractUpload.UploadId equals statusHistory.UploadId
+            where extractUpload.DownloadId == request.DownloadId.ToGuid()
+                  && statusHistory.Status == ExtractUploadStatus.AutomaticValidationSucceeded
+            select statusHistory.UploadId
+        ).AnyAsync(cancellationToken);
+
         return new ExtractDetailsResponse
         {
             DownloadId = new DownloadId(record.Download.DownloadId),
@@ -74,7 +84,8 @@ public class ExtractDetailsRequestHandler : EndpointRequestHandler<ExtractDetail
             Approved = record.Download.Approved,
             QualityReports = record.QualityReports
                 .OrderByDescending(x => x.UploadedOn)
-                .ToArray()
+                .ToArray(),
+            HasUploadThatPassedAutomaticValidation = hasUploadThatPassedAutomaticValidation
         };
     }
 }

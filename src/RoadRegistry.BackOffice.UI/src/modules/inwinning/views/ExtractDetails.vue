@@ -47,15 +47,7 @@
                   <vl-button v-if="isDownloading" mod-loading> Download extract... </vl-button>
                   <vl-button v-else @click="downloadExtract()"> Download extract </vl-button>
                 </span>
-                <span
-                  v-if="
-                    downloadAvailable &&
-                    !extract.informatief &&
-                    !deliveryAccepted &&
-                    (!extract.uploadStatus || allowRequestExtractWhenUploaded)
-                  "
-                  style="margin-left: 1rem"
-                >
+                <span v-if="canRequestExtractAgain" style="margin-left: 1rem">
                   <vl-button v-if="isSubmitting" mod-loading> Genereer extract opnieuw... </vl-button>
                   <vl-button v-else-if="uploadDisabled" mod-disabled> Genereer extract opnieuw </vl-button>
                   <vl-button v-else @click="requestExtractAgain()"> Genereer extract opnieuw </vl-button>
@@ -213,6 +205,21 @@ export default defineComponent({
     },
     inwinningUploadDryRun() {
       return featureToggles.inwinningUploadDryRun;
+    },
+    // A new extract replaces the one the uploads were made against. That is fine for as long as none of them got
+    // through the automatic checks: a rejected upload can be redone against a fresh extract. Once one did get through,
+    // Datavalidatie is working on a delivery made against this extract and it has to stay - also after they turned
+    // it down, which is why this does not go by the status of the latest upload.
+    canRequestExtractAgain(): boolean {
+      if (!this.extract || !this.downloadAvailable || this.extract.informatief || this.deliveryAccepted) {
+        return false;
+      }
+
+      if (this.allowRequestExtractWhenUploaded) {
+        return true;
+      }
+
+      return this.extract.uploadStatus !== "Processing" && !this.extract.heeftUploadMetGeslaagdeAutomatischeControles;
     },
     extractTitle(): string {
       return `Extract${this.extract?.informatief ? " (informatief)" : ""}${

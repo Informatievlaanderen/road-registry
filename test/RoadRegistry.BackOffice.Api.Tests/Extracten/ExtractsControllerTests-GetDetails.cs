@@ -42,6 +42,28 @@ public partial class ExtractsControllerTests
         responseObject.DownloadId.Should().Be(extractDetailsResponse.DownloadId.ToString());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhenGettingExtractDetails_ThenItSaysWhetherAnUploadPassedTheAutomaticChecks(bool hasUploadThatPassedAutomaticValidation)
+    {
+        var downloadId = Fixture.Create<DownloadId>();
+
+        Mediator
+            .Setup(x => x.Send(It.IsAny<ExtractDetailsRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ExtractDetailsResponse
+            {
+                DownloadId = downloadId,
+                Contour = MultiPolygon.Empty,
+                HasUploadThatPassedAutomaticValidation = hasUploadThatPassedAutomaticValidation
+            });
+
+        var result = await Controller.GetExtractDetails(downloadId, CancellationToken.None);
+
+        var responseObject = Assert.IsType<ExtractDetailsResponseBody>(Assert.IsType<OkObjectResult>(result).Value);
+        responseObject.HeeftUploadMetGeslaagdeAutomatischeControles.Should().Be(hasUploadThatPassedAutomaticValidation);
+    }
+
     [Fact]
     public async Task WhenGettingExtractDetails_WithInvalidDownloadId_ThenValidationException()
     {
